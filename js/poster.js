@@ -102,7 +102,8 @@ function titleBlock(g,text,x,baseline,w,max) {
   }
 }
 function code(g,url,x,y,area,ratio) {
-  const qr=qrcode(0,url.length>450?'L':'M');
+  // A lower-density grid keeps four or more pixels per module on long playlist posters.
+  const qr=qrcode(0,url.length>280?'L':'M');
   qr.addData(url,'Byte');qr.make();
   const n=qr.getModuleCount();
   const unit=Math.floor(ratio*area/(n+8));
@@ -116,6 +117,7 @@ function code(g,url,x,y,area,ratio) {
 export async function drawPoster({ref,route,tape,url}) {
   const canvas=document.createElement('canvas');
   const wideCode=!!tape&&url.length>175;
+  const dense=wideCode&&url.length>230;
   const ratio=url.length>380?2:1;
   canvas.width=1080*ratio;canvas.height=1350*ratio;
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -173,14 +175,15 @@ export async function drawPoster({ref,route,tape,url}) {
     list.forEach((song,i)=>{
       const baseline=998+i*55;
       letters(g,pad(i+1),70,baseline,'25px '+mono,copper);
-      lineFit(g,song.name+(song.bonus?' · 加曲':''),133,baseline,382,32,'700',ink,22);
-      lineFit(g,song.artist.name,540,baseline,wideCode?170:212,26,'400',ink,19);
+      lineFit(g,song.name+(song.bonus?' · 加曲':''),133,baseline,dense?324:382,32,'700',ink,22);
+      lineFit(g,song.artist.name,dense?478:540,baseline,dense?184:wideCode?170:212,26,'400',ink,19);
     });
     if(list.length<tracks.length) letters(g,'+ '+(tracks.length-list.length)+' MORE',620,932,'22px '+mono,copper,'right');
   }
-  if(wideCode)code(g,url,728,914,284,ratio);
+  if(dense)code(g,url,684,884,328,ratio);
+  else if(wideCode)code(g,url,728,914,284,ratio);
   else code(g,url,778,962,234,ratio);
-  letters(g,'扫码打开这'+(ref?(ref.album?'首歌':'张专辑'):route?'条路线':'份歌单'),wideCode?870:895,1234,'700 23px '+hand,ink,'center');
+  letters(g,'扫码打开这'+(ref?(ref.album?'首歌':'张专辑'):route?'条路线':'份歌单'),dense?848:wideCode?870:895,dense?1244:1234,'700 23px '+hand,ink,'center');
   rule(g,68,1266,944,2);
   letters(g,'DANSTUDIO    /    R&B RECORD SHOP',68,1310,'21px '+mono,ink);
   for(let i=0;i<53;i++)rule(g,696+i*6,1288,2,i%5===0?23:11,ink);
