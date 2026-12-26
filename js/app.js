@@ -1,4 +1,6 @@
 import { ERAS, VAULT_ITEMS, COLLABORATORS } from './data.js';
+import { readPreset } from './preset.js';
+import { songLinks, mixLink, initTools, sameWords, message } from './studioTools.js';
 import { AmbientDawEngine, startSpectrumVisualizer } from './audioEngine.js';
 
 // ============================================================================
@@ -14,6 +16,8 @@ const state = {
 };
 
 const engine = new AmbientDawEngine();
+const knobs = new Map();
+const firstOpen = new URLSearchParams(location.search);
 
 // ============================================================================
 // DOM REFERENCES
@@ -55,10 +59,22 @@ function init() {
   initAudioAndKnobs();
   initTimeline();
   initTabsAndFilters();
-  selectEra('freudian');
-  renderVault();
-  renderCredits();
-  updateStats();
+  initTools(state,engine,knobs,renderInspector);
+  const era=ERAS.find(e=>e.id===firstOpen.get('album'))||ERAS.find(e=>e.id==='freudian');
+  const track=era.tracks[Number(firstOpen.get('track'))-1]||era.tracks[0];
+  const preset=readPreset(new URLSearchParams(location.hash.slice(1)).get('mix'),track.stems.length);
+  state.selectedTrackKey=era.id+'::'+track.num;
+  if (preset) {
+    state.mixerState[state.selectedTrackKey]=preset.mix;
+    for(const [key,v] of Object.entries(preset.params)) knobs.get(key)?.set(v);
+    document.getElementById('studioStatus').textContent='已载入分享的设置，点播放试听';
+  }
+  selectEra(era.id);
+  const requested=firstOpen.get('view');
+  switchView(['vault','credits'].includes(requested)?requested:'studio');
+  els.searchInput.value=(firstOpen.get('q')||'').slice(0,150);
+  searchAll();
+  if(els.searchInput.value)requestAnimationFrame(()=>document.querySelector('.filter-bar').scrollIntoView({block:'start'}));
   startSpectrumVisualizer(els.spectrumCanvas, engine);
 }
 
@@ -67,12 +83,17 @@ function init() {
 // ============================================================================
 function initAudioAndKnobs() {
   els.playBtn.addEventListener('click', async () => {
-    const playing = await engine.toggle();
+    let playing=false;
+    try { playing=await engine.toggle(); }
+    catch {message('合成音暂不可用','<p>请检查浏览器播放权限，或用原曲按钮前往音乐平台。</p>');return;}
+    els.playBtn.setAttribute('aria-pressed',String(playing));
     els.playBtn.classList.toggle('playing', playing);
     els.audioLed.classList.toggle('active', playing);
     els.playIcon.textContent = playing ? '❚❚' : '▶';
-    els.playLabel.textContent = playing ? '暂停环境音' : '播放环境音';
+    els.playLabel.textContent = playing ? '暂停合成音' : '播放合成音';
     els.monitorModeChip.textContent = playing ? '合成中' : '合成环境音';
+    const shortcut=document.getElementById('quickListen');
+    if(shortcut) shortcut.textContent=els.playLabel.textContent;
   });
 
   document.querySelectorAll('.knob-unit').forEach((unit) => {
@@ -100,6 +121,7 @@ function initAudioAndKnobs() {
       engine.setParam(param, value);
     };
 
+    knobs.set(param,{initial:value,set:updateKnob});
     updateKnob(value);
 
     let dragging = false;
@@ -120,6 +142,7 @@ function initAudioAndKnobs() {
       updateKnob(startVal + dy * step);
     });
 
+    dial.addEventListener('lostpointercapture',()=>{dragging=false;});
     dial.addEventListener('pointerup', () => {
       dragging = false;
     });
@@ -154,7 +177,7 @@ function initAudioAndKnobs() {
 function initTimeline() {
   const timelineItems = [
     ...ERAS.map((e) => ({ id: e.id, year: e.year, name: e.title, isVault: false })),
-    { id: 'vault', year: '2013–25', name: 'Off-Album Vault', isVault: true }
+    { id: 'vault', year: '更多', name: '单曲与未收录', isVault: true }
   ];
 
   els.timelineTrack.style.setProperty('--node-count', timelineItems.length);
@@ -175,6 +198,7 @@ function initTimeline() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = btn.dataset.id;
+      clearSearch();
       if (id === 'vault') {
         switchView('vault');
       } else {
@@ -185,7 +209,7 @@ function initTimeline() {
   });
 
   // Allow dragging anywhere on the timeline track
-  let scrubbing = false;
+  let scrubbing = false, pointerOrigin=null;
   const scrubToClientX = (clientX) => {
     const rect = els.timelineTrack.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
@@ -193,6 +217,7 @@ function initTimeline() {
     const idx = Math.min(Math.floor(ratio * timelineItems.length), timelineItems.length - 1);
     const target = timelineItems[idx];
     if (els.timelineNodes.children[idx].classList.contains('active') && state.activeView !== 'credits') return;
+    clearSearch();
     if (target.isVault) {
       switchView('vault');
     } else {
@@ -202,17 +227,21 @@ function initTimeline() {
   };
 
   els.timelineTrack.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.timeline-node')) return;
-    scrubbing = true;
-    els.timelineTrack.setPointerCapture(e.pointerId);
-    scrubToClientX(e.clientX);
+    if (e.button!==0||e.pointerType==='touch')return;
+    pointerOrigin=e.clientX;
   });
   els.timelineTrack.addEventListener('pointermove', (e) => {
-    if (scrubbing) scrubToClientX(e.clientX);
+    if(pointerOrigin!==null && !scrubbing && Math.abs(e.clientX-pointerOrigin)>5 && e.buttons&1) {
+      scrubbing=true;
+      els.timelineTrack.setPointerCapture(e.pointerId);
+    }
+    if(scrubbing)scrubToClientX(e.clientX);
   });
-  els.timelineTrack.addEventListener('lostpointercapture', () => {
-    scrubbing = false;
-  });
+  const stopScrub=()=>{pointerOrigin=null;scrubbing=false;};
+  els.timelineTrack.addEventListener('lostpointercapture',stopScrub);
+  els.timelineTrack.addEventListener('pointerup',stopScrub);
+  els.timelineTrack.addEventListener('pointercancel',stopScrub);
+  els.timelineTrack.addEventListener('pointerleave',()=>{if(!scrubbing)stopScrub();});
 }
 
 function updateTimelineScrubber(activeIdx, totalCount) {
@@ -237,31 +266,54 @@ function centerActiveEra() {
 // ============================================================================
 // TABS & SEARCH / FILTERING
 // ============================================================================
+function clearSearch() {
+  state.searchQuery='';els.searchInput.value='';
+  state.filterMode='all';
+  renderVault();renderCredits();updateStats();
+}
+function searchAll() {
+  state.searchQuery=els.searchInput.value.trim().toLowerCase();
+  renderTracks();renderVault();renderCredits();
+  updateStats();
+}
+function setUrl() {
+  const [album,num]=state.selectedTrackKey.split('::');
+  const next=mixLink({id:album},{num});
+  if(state.activeView!=='studio') next.searchParams.set('view',state.activeView);
+  if(firstOpen.has('q')&&els.searchInput.value===firstOpen.get('q'))next.searchParams.set('q',els.searchInput.value);
+  if(firstOpen.get('album')===album&&Number(firstOpen.get('track'))===Number(num)&&location.hash.startsWith('#mix='))next.hash=location.hash;
+  if(location.href!==next.href)history.replaceState(null,'',next);
+  const title=state.activeView==='studio'?els.monitorChordReadout.textContent:state.activeView==='credits'?'制作人':'单曲与未收录';
+  document.title=title+' · Daniel Caesar 混音台 · DanStudio';
+}
 function initTabsAndFilters() {
   els.viewTabs.forEach((tab) => {
+    tab.addEventListener('keydown',e=>{
+      const tabs=[...els.viewTabs];
+      const direction=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+      if (!direction)return;
+      e.preventDefault();
+      const newTab=tabs[(tabs.indexOf(tab)+direction+tabs.length)%tabs.length];
+      newTab.focus();newTab.click();
+    });
     tab.addEventListener('click', () => {
       switchView(tab.dataset.view);
     });
   });
 
-  els.searchInput.addEventListener('input', (e) => {
-    state.searchQuery = e.target.value.trim().toLowerCase();
-    renderTracks();
-    renderVault();
-    renderCredits();
-  });
+  els.searchInput.addEventListener('input', searchAll);
 
   els.filterPills.forEach((pill) => {
     pill.addEventListener('click', () => {
       const mode = pill.dataset.filter;
-      state.filterMode = mode;
-      els.filterPills.forEach((p) => p.classList.toggle('active', p === pill));
+      state.filterMode = mode==='unreleased'?'all':mode;
 
       if (mode === 'unreleased') {
         switchView('vault');
       } else {
-        if (state.activeView === 'vault') switchView('studio');
+        switchView('studio');
         renderTracks();
+        updateStats();
       }
     });
   });
@@ -269,6 +321,10 @@ function initTabsAndFilters() {
 
 function switchView(viewName) {
   state.activeView = viewName;
+  els.filterPills.forEach(p=>{
+    const active=viewName==='studio'?state.filterMode===p.dataset.filter:viewName==='vault'&&p.dataset.filter==='unreleased';
+    p.classList.toggle('active',active);p.setAttribute('aria-pressed',String(active));
+  });
   const isVault = viewName === 'vault';
   document.body.dataset.era = isVault ? 'vault' : state.activeEraId;
   const eraIdx = isVault ? ERAS.length : ERAS.findIndex((era) => era.id === state.activeEraId);
@@ -277,10 +333,13 @@ function switchView(viewName) {
     const isActive = t.dataset.view === viewName;
     t.classList.toggle('active', isActive);
     t.setAttribute('aria-selected', String(isActive));
+    t.tabIndex=isActive?0:-1;
+    t.setAttribute('aria-controls','view-'+t.dataset.view);
   });
   els.viewPanels.forEach((p) => {
     p.classList.toggle('active', p.id === `view-${viewName}`);
   });
+  setUrl();updateStats();
 }
 
 // ============================================================================
@@ -307,7 +366,7 @@ function selectEra(eraId) {
   }
 
   renderTracks();
-  renderInspector();
+  updateStats();
 }
 
 function renderEraSidebar(activeEra) {
@@ -325,7 +384,7 @@ function renderEraSidebar(activeEra) {
   ).join('');
 
   els.eraList.querySelectorAll('.era-item').forEach((btn) => {
-    btn.addEventListener('click', () => selectEra(btn.dataset.eraId));
+    btn.addEventListener('click', () => {clearSearch(); switchView('studio');selectEra(btn.dataset.eraId);});
   });
 
   els.eraAmbientCard.innerHTML = `
@@ -373,7 +432,7 @@ function getFilteredTracks() {
         ]
           .join(' ')
           .toLowerCase();
-        if (!haystack.includes(q)) return;
+        if (!sameWords(haystack,q)) return;
       }
 
       list.push({ era, track, key: `${era.id}::${track.num}` });
@@ -400,15 +459,28 @@ function renderTracks() {
   const items = getFilteredTracks();
 
   if (!items.length) {
+    if(state.activeView==='studio' && engine.isPlaying) els.playBtn.click();
+    els.inspectorPane.innerHTML='<p class="mix-help">当前列表为空。试着切换专辑或重置搜索。</p><button type="button" class="show-all">查看本张全部曲目</button>';
+    els.inspectorPane.querySelector('button').onclick=()=>{clearSearch();switchView('studio');renderTracks();updateStats();};
     els.tracksContainer.innerHTML = `
       <div style="padding: 36px 20px; text-align: center; color: var(--muted);">
-        <p class="meta-label">NO MATCHING TRACKS IN THIS VIEW</p>
-        <p>清空搜索关键词，或切换至「未收录与采样」查看独立单曲与 Demo。</p>
+        <p class="meta-label">当前列表没有匹配的曲目</p>
+        <p>清空搜索关键词，或切换到「单曲与未收录」。</p>
       </div>
     `;
     return;
   }
 
+  if(!items.some(i=>i.key===state.selectedTrackKey)) {
+    state.selectedTrackKey=items[0].key;
+    state.activeEraId=items[0].era.id;
+    renderEraSidebar(items[0].era);
+    if(state.activeView==='studio') {
+      document.body.dataset.era=state.activeEraId;
+      updateTimelineScrubber(ERAS.indexOf(items[0].era),ERAS.length+1);
+    }
+  }
+  renderInspector();
   els.tracksContainer.innerHTML = items
     .map(({ era, track, key }) => {
       const isSelected = key === state.selectedTrackKey;
@@ -417,18 +489,18 @@ function renderTracks() {
         <button class="track-lane ${isSelected ? 'selected' : ''}" type="button" aria-pressed="${isSelected}" data-track-key="${key}">
           <span class="track-index">
             <span class="track-num">${track.num}</span>
-            <span class="track-bpm">${track.bpm}</span>
+            <span class="track-bpm">${track.duration}</span>
           </span>
           <span class="track-main">
             <span class="track-title-row">
-              <span class="track-name">${track.title}</span>
+              <span class="track-name">${track.title}${track.bonus?' · 加曲':''}</span>
               ${state.searchQuery ? `<span class="badge badge-era">${era.title} (${era.year})</span>` : ''}
               ${featText ? `<span class="badge badge-feat">${featText}</span>` : ''}
-              ${track.hasSample ? `<span class="badge badge-sample">Sample</span>` : ''}
-              ${track.hasChoir ? `<span class="badge badge-choir">Choir</span>` : ''}
+              ${track.hasSample ? `<span class="badge badge-sample">采样线索</span>` : ''}
+              ${track.hasChoir ? `<span class="badge badge-choir">合唱</span>` : ''}
             </span>
             <span class="track-sub-meta">
-              制作 · ${track.producers.join(', ')}
+              ${track.producers.length?'制作 · '+track.producers.join(', '):'Bonus Version'}
             </span>
           </span>
           <span class="waveform-strip" aria-hidden="true">
@@ -439,6 +511,11 @@ function renderTracks() {
     })
     .join('');
 
+  const selected=els.tracksContainer.querySelector('.selected');
+  if (selected) {
+    const top=selected.getBoundingClientRect().top-els.tracksContainer.getBoundingClientRect().top;
+    if(top<0||top+selected.offsetHeight>els.tracksContainer.clientHeight)els.tracksContainer.scrollTop+=top;
+  }
   els.tracksContainer.querySelectorAll('.track-lane').forEach((lane) => {
     lane.addEventListener('click', () => {
       state.selectedTrackKey = lane.dataset.trackKey;
@@ -453,6 +530,10 @@ function renderTracks() {
         renderInspector();
       }
       els.inspectorPane.scrollTop = 0;
+      if (matchMedia('(max-width:760px)').matches) {
+        els.inspectorPane.focus({preventScroll:true});
+        els.inspectorPane.scrollIntoView({block:'start'});
+      }
     });
   });
 }
@@ -480,28 +561,32 @@ function renderInspector() {
     track.stems.map((_, i) => muted(i) ? 0 : mix.levels[i]));
   updateSound();
   els.monitorModeChip.textContent = engine.isPlaying ? '合成中' : '合成环境音';
-  els.monitorChordReadout.textContent = track.title;
+  els.monitorChordReadout.textContent = track.title+(track.bonus?' · 加曲':'');
+  document.getElementById('nowLinks').innerHTML=`<span>${els.monitorChordReadout.textContent}</span>${songLinks(era,track)}`;
+  setUrl();
 
   els.inspectorPane.innerHTML = `
     <div class="inspector-header">
-      <span class="meta-label">${era.title} (${era.year}) · Track ${track.num}</span>
+      <span class="meta-label">${era.title} (${era.year}) · 第 ${track.num} 首${track.bonus?' · 加曲':''}</span>
       <h2 class="inspector-title">${track.title}</h2>
       <div class="track-title-row">
-        <span class="meta-chip">${track.key}</span>
-        <span class="meta-chip">${track.bpm} BPM</span>
+        ${track.bpm?`<span class="meta-chip">调性参考 · ${track.key}</span>
+        <span class="meta-chip">约 ${track.bpm} BPM</span>`:''}
         <span class="meta-chip">${track.duration}</span>
         ${track.feats.length ? `<span class="badge badge-feat">feat. ${track.feats.join(', ')}</span>` : ''}
       </div>
+      <div class="entry-actions">${songLinks(era,track)}</div>
+      <div class="mobile-options"><button type="button" id="backTracks">↑ 回曲目列表</button>
+        <button type="button" id="quickListen">${engine.isPlaying?'暂停合成音':'播放合成音'}</button></div>
     </div>
-
     <div class="inspector-section">
       <div class="section-label">
-          <span>Credits</span>
+        <span>Credits</span>
         <span>词曲与制作</span>
       </div>
       <div class="credit-card">
-        <div><strong>词曲作者</strong> ${track.writers.join(' · ')}</div>
-        <div><strong>制作人</strong> ${track.producers.join(' · ')}</div>
+        <div><strong>词曲作者</strong> ${track.writers.join(' · ')||'暂无资料'}</div>
+        <div><strong>制作人</strong> ${track.producers.join(' · ')||'暂无资料'}</div>
       </div>
     </div>
 
@@ -511,7 +596,7 @@ function renderInspector() {
       <div class="inspector-section">
         <div class="section-label">
           <span>Samples</span>
-          <span>人声 / 器乐采样溯源</span>
+          <span>采样与变奏线索</span>
         </div>
         <div class="sample-box">${track.sampleInfo}</div>
       </div>
@@ -524,7 +609,7 @@ function renderInspector() {
         <span>Mixer</span>
         <span>合成声部混音</span>
       </div>
-      <p class="mix-help">下方文字介绍原曲配器。按钮和推子调节合成环境音，不含原曲录音。独奏只保留选中的声部。</p>
+      <p class="mix-help">用推子调节合成音的层次。静音关闭一层，独奏只保留选中的层。下方配器文字是导听提示，合成音里没有原曲分轨。</p>
       <div class="mixer-channels">
         ${track.stems
           .map((stem, idx) => {
@@ -544,7 +629,7 @@ function renderInspector() {
                 </div>
                 <p class="channel-desc">${stem.desc}</p>
                 <div class="fader-row">
-                  <input class="fader-slider" type="range" min="0" max="100" value="${lvl}" data-idx="${idx}" aria-label="${stem.ch} level" />
+                  <input class="fader-slider" type="range" min="0" max="100" value="${lvl}" data-idx="${idx}" aria-label="${stem.ch} 合成音量" />
                   <span class="fader-db">${dbStr}</span>
                 </div>
               </div>
@@ -555,6 +640,12 @@ function renderInspector() {
     </div>
   `;
 
+  document.getElementById('backTracks').onclick=()=>{
+    const target=els.tracksContainer.querySelector('.selected');
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'center'});
+  };
+  document.getElementById('quickListen').onclick=()=>els.playBtn.click();
   // Wire M / S / Fader interactions
   els.inspectorPane.querySelectorAll('.ms-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -567,7 +658,10 @@ function renderInspector() {
         if (mix.soloed.has(idx)) mix.soloed.delete(idx);
         else { mix.soloed.add(idx); mix.muted.delete(idx); }
       }
+      const scroll=els.inspectorPane.scrollTop;
       renderInspector();
+      els.inspectorPane.scrollTop=scroll;
+      els.inspectorPane.querySelector(`.ms-btn[data-action="${action}"][data-idx="${idx}"]`)?.focus({preventScroll:true});
     });
   });
 
@@ -604,9 +698,10 @@ function renderVault() {
     ]
       .join(' ')
       .toLowerCase();
-    return hay.includes(q);
+    return sameWords(hay,q);
   });
 
+  els.vaultGrid.dataset.count=filtered.length;
   els.vaultGrid.innerHTML = filtered
     .map((item) => {
       const tagClass =
@@ -626,10 +721,11 @@ function renderVault() {
           </div>
           <p class="vault-body">${item.desc}</p>
           <div class="credit-card">
-            <div><strong>制作/来源:</strong> ${item.producers.join(', ')}</div>
-            <div><strong>乐器与混声:</strong> ${item.instruments}</div>
+            <div><strong>制作线索</strong> ${item.producers.join(', ')}</div>
+            <div><strong>配器听感</strong> ${item.instruments}</div>
           </div>
           <div class="sample-box">${item.sampleNote}</div>
+          <a class="entry-link" href="./#/${item.category==='single'?'song':'vault'}/${item.id}">${item.category==='single'?'打开单曲、收藏或写听记':'打开档案'} →</a>
         </article>
       `;
     })
@@ -643,9 +739,10 @@ function renderCredits() {
   const q = state.searchQuery;
   const filtered = COLLABORATORS.filter((c) => {
     if (!q) return true;
-    return `${c.name} ${c.role} ${c.eras} ${c.detail}`.toLowerCase().includes(q);
+    return sameWords(`${c.name} ${c.role} ${c.eras} ${c.detail}`,q);
   });
 
+  els.creditsGrid.dataset.count=filtered.length;
   els.creditsGrid.innerHTML = filtered
     .map(
       (c) => `
@@ -662,7 +759,15 @@ function renderCredits() {
 
 function updateStats() {
   const totalAlbumTracks = ERAS.reduce((acc, e) => acc + e.tracks.length, 0);
-  els.statsReadout.textContent = `${ERAS.length} 个时期 · ${totalAlbumTracks} 首专辑曲目 · ${VAULT_ITEMS.length} 首未收录`;
+  els.statsReadout.textContent = `${ERAS.length} 个时期 · ${totalAlbumTracks} 首曲目 · ${VAULT_ITEMS.length} 份档案`;
+  const output=document.getElementById('studioMatches');
+  output.hidden=!state.searchQuery;
+  const all=[['studio','专辑曲目',getFilteredTracks().length],['vault','单曲与未收录',els.vaultGrid.dataset.count],['credits','制作名单',els.creditsGrid.dataset.count]];
+  for(const grid of [els.vaultGrid,els.creditsGrid]) if(grid.dataset.count==='0') grid.innerHTML='<p>没有找到匹配条目，换个关键词试试。</p>';
+  if(output.hidden)return;
+  output.innerHTML=`<span>搜索结果</span>${all.map(([view,label,n])=>`<button data-switch="${view}" aria-pressed="${state.activeView===view}">${label} ${n||0}</button>`).join('')}<button id="clearQuery">清空搜索 ×</button>`;
+  for(const button of output.querySelectorAll('[data-switch]'))button.onclick=()=>switchView(button.dataset.switch);
+  document.getElementById('clearQuery').onclick=()=>{els.searchInput.value='';searchAll();els.searchInput.focus();};
 }
 
 init();

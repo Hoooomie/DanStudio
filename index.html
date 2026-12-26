@@ -1,218 +1,44 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DANIEL CAESAR // SONIC ARCHIVE &amp; AMBIENT DAW (2013–2025)</title>
-  <meta name="description" content="Daniel Caesar 音乐发展史交互式数字档案：全专辑与曲目、混声/乐器/人声采样拆解、词曲与制作人谱系、SoundCloud 未收录外网采样库。融合梦核环境音乐与 DAW 工具美学。" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <meta name="theme-color" content="#fff8e9" />
-  <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&amp;display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DanStudio · R&amp;B 唱片店</title>
+  <meta name="description" content="从 Daniel Caesar 的一首歌出发，沿着合作声线发现下一张 R&amp;B 唱片。读导听，做歌单，写听记，也能在私人听音室里对照自己的录音。">
+  <meta name="theme-color" content="#fff8eb">
+  <meta property="og:title" content="DanStudio · R&amp;B 唱片店">
+  <meta property="og:description" content="翻一张唱片，循着它的声音找下一张。">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/fonts.css">
+  <link rel="stylesheet" href="./css/shop.css">
+  <link rel="stylesheet" href="./css/room.css">
+  <link rel="preload" href="./covers/freudian.jpg" as="image">
+  <script>try{if(localStorage.getItem('danstudio:theme')==='night')document.documentElement.dataset.theme='night'}catch{}</script>
+
 </head>
-<body data-era="freudian">
-  <!-- Warm light shifts with the selected release. -->
-  <div class="ambient-stage" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-    <div class="film-grain"></div>
-  </div>
-
-  <!-- Main DAW Shell -->
-  <div class="daw-shell">
-    <!-- Top DAW Transport & Master Bar -->
-    <header class="daw-transport">
-      <div class="transport-brand">
-        <svg class="brand-record" viewBox="0 0 82 76" fill="none" aria-hidden="true">
-          <circle cx="36" cy="39" r="33" fill="#502e20"/>
-          <g stroke="#ac7650" stroke-width="1.1" opacity=".72">
-            <circle cx="36" cy="39" r="29"/>
-            <circle cx="36" cy="39" r="24"/>
-            <circle cx="36" cy="39" r="19"/>
-          </g>
-          <path d="M36 39 9 20Q16 10 26 8Zm0 0 27 19Q56 68 46 70Z" fill="#ffe4bb" opacity=".2"/>
-          <circle cx="36" cy="39" r="14" fill="#f5a758" stroke="#ffd59a" stroke-width="2"/>
-          <circle cx="36" cy="39" r="3.7" fill="#502e20"/>
-          <path d="M64 1q1 13 13 14-12 1-13 14-1-13-13-14Q63 14 64 1Z" fill="#d17732" stroke="#fff9e9" stroke-width="2"/>
-          <path d="M76 23q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z" fill="#a35829"/>
-        </svg>
-        <div class="brand-text">
-          <h1 class="brand-title">Daniel Caesar</h1>
-          <span class="brand-subtitle">Sonic Lineage</span>
-        </div>
-      </div>
-
-      <!-- Real-time Spectrum & Waveform Monitor -->
-      <div class="transport-monitor">
-        <div class="monitor-meta">
-          <span class="monitor-state"><span class="brand-led" id="audioLed"></span><span id="monitorModeChip">合成环境音</span></span>
-          <span id="monitorChordReadout">F#m9 · 72 BPM</span>
-        </div>
-        <canvas id="spectrumCanvas" width="380" height="52" aria-label="Real-time frequency spectrum"></canvas>
-      </div>
-
-      <!-- Transport Controls & Rotary Knobs -->
-      <div class="transport-controls">
-        <button class="daw-btn daw-btn-play" id="playAmbientBtn" type="button" title="播放或暂停合成环境音，不播放原曲">
-          <span class="btn-icon" id="playIcon" aria-hidden="true">▶</span>
-          <span class="btn-label" id="playLabel">播放环境音</span>
-        </button>
-
-        <div class="knobs-rack" aria-label="DAW Real-time Audio Parameters">
-          <div class="knob-unit" data-param="reverb" data-min="0" data-max="100" data-value="68" data-unit="%">
-            <div class="knob-dial" tabindex="0" role="slider" aria-label="Reverb Space" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68">
-              <div class="knob-indicator"></div>
-            </div>
-            <span class="knob-label">混响</span>
-            <span class="knob-value">68%</span>
-          </div>
-
-          <div class="knob-unit" data-param="cutoff" data-min="280" data-max="4200" data-value="1450" data-unit="Hz">
-            <div class="knob-dial" tabindex="0" role="slider" aria-label="Lowpass Filter Cutoff" aria-valuemin="280" aria-valuemax="4200" aria-valuenow="1450">
-              <div class="knob-indicator"></div>
-            </div>
-            <span class="knob-label">明亮度</span>
-            <span class="knob-value">1450Hz</span>
-          </div>
-
-          <div class="knob-unit" data-param="noise" data-min="0" data-max="100" data-value="32" data-unit="%">
-            <div class="knob-dial" tabindex="0" role="slider" aria-label="Tape Grain Noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="32">
-              <div class="knob-indicator"></div>
-            </div>
-            <span class="knob-label">底噪</span>
-            <span class="knob-value">32%</span>
-          </div>
-
-          <div class="knob-unit" data-param="gain" data-min="0" data-max="100" data-value="65" data-unit="%">
-            <div class="knob-dial" tabindex="0" role="slider" aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
-              <div class="knob-indicator"></div>
-            </div>
-            <span class="knob-label">总音量</span>
-            <span class="knob-value">65%</span>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- Draggable Era Scrubber / Timeline Ruler -->
-    <section class="timeline-ruler-wrap" aria-label="Chronological Era Timeline">
-      <div class="timeline-header">
-        <div class="timeline-title-group">
-          <h2>Timeline</h2>
-          <span class="timeline-hint">选专辑或曲目切换合成音色 · 上下拖动旋钮</span>
-        </div>
-        <div class="view-tabs" role="tablist">
-          <button class="view-tab active" data-view="studio" role="tab" aria-selected="true">曲目与混音</button>
-          <button class="view-tab" data-view="vault" role="tab" aria-selected="false">未收录与采样</button>
-          <button class="view-tab" data-view="credits" role="tab" aria-selected="false">词曲与制作人</button>
-        </div>
-      </div>
-
-      <div class="timeline-scroll" aria-label="专辑时间轴">
-        <div class="timeline-track" id="timelineTrack">
-          <div class="timeline-rail">
-            <div class="timeline-progress" id="timelineProgress"></div>
-            <div class="timeline-playhead" id="timelinePlayhead" title="拖拽时间指针"></div>
-          </div>
-          <div class="timeline-nodes" id="timelineNodes"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Search & Filter Toolbar -->
-    <section class="filter-bar">
-      <div class="search-box">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-        </svg>
-        <input type="search" id="searchInput" aria-label="搜索音乐档案" placeholder="搜索歌曲、采样、乐器或音乐人" />
-      </div>
-      <div class="filter-pills" id="filterPills">
-        <button class="pill active" data-filter="all">全部音轨</button>
-        <button class="pill" data-filter="sampled">含采样 / 变奏</button>
-        <button class="pill" data-filter="featured">合作曲目</button>
-        <button class="pill" data-filter="choir">福音合唱</button>
-        <button class="pill" data-filter="unreleased">未收录 / Demo</button>
-      </div>
-      <div class="stats-readout meta-label" id="statsReadout">LOADING ARCHIVE...</div>
-    </section>
-
-    <!-- Main Workspace: 3-Column DAW Layout (or Vault / Credits View) -->
-    <main class="daw-workspace" id="dawWorkspace">
-      <!-- View 1: DAW Studio Arrangement -->
-      <section class="view-panel active" id="view-studio">
-        <!-- Left Sidebar: Era / Release Selector & Ambient Card -->
-        <aside class="era-sidebar">
-          <div class="era-list" id="eraList"></div>
-          <div class="era-ambient-card" id="eraAmbientCard">
-            <!-- Populated dynamically -->
-          </div>
-        </aside>
-
-        <!-- Center: Multi-Track Arrangement & Song Clips -->
-        <section class="arrangement-pane">
-          <div class="arrangement-ruler">
-            <span class="meta-label">BAR 001</span>
-            <span class="meta-label">004</span>
-            <span class="meta-label">008</span>
-            <span class="meta-label">012</span>
-            <span class="meta-label">016</span>
-            <span class="meta-label">020</span>
-          </div>
-          <div class="tracks-container" id="tracksContainer">
-            <!-- Track lanes populated dynamically -->
-          </div>
-        </section>
-
-        <!-- Right: Channel Strip & Sample / Mixing Inspector -->
-        <aside class="inspector-pane" id="inspectorPane">
-          <!-- Populated dynamically when a track is selected -->
-        </aside>
-      </section>
-
-      <!-- View 2: Off-Album & SoundCloud / YouTube Vault -->
-      <section class="view-panel" id="view-vault">
-        <div class="vault-intro">
-          <div>
-            <span class="meta-label">EXTERNAL &amp; UNRELEASED ARCHIVE // SOUNDCLOUD · YOUTUBE · SINGLES</span>
-            <h2 class="intro-title">外网散落曲目、未收录采样与早期 Demo 档案</h2>
-            <p class="muted-desc">收录 Daniel Caesar 在正式录音室专辑之外发布的独立单曲、SoundCloud 早期实验音频、YouTube 泄露/未发行 Demo（如 <em>Ashton's Demos</em>、<em>Pseudomutuality</em> 废案时期）、以及影视原声翻唱采样。</p>
-          </div>
-          <div class="vault-legend">
-            <span class="tag tag-single">独立官方单曲</span>
-            <span class="tag tag-soundcloud">SoundCloud / 早期团体</span>
-            <span class="tag tag-demo">未发行 Demo / 泄露</span>
-          </div>
-        </div>
-        <div class="vault-grid" id="vaultGrid"></div>
-      </section>
-
-      <!-- View 3: Collaborators & Credits Network -->
-      <section class="view-panel" id="view-credits">
-        <div class="vault-intro">
-          <div>
-            <span class="meta-label">CREATIVE LINEAGE // WRITERS · PRODUCERS · FEATURING ARTISTS</span>
-            <h2 class="intro-title">核心词曲作者、制作人与合唱/合作音乐人谱系</h2>
-            <p class="muted-desc">从多伦多地下时期的 Jordan Evans、Matthew Burnett 与 Sean Leon，到 <em>Freudian</em> 时期的 Nevon Sinclair 合唱编排与 BADBADNOTGOOD，再到 <em>Never Enough</em> 与 <em>Son of Spergy</em> 的自我制作与跨界合作。</p>
-          </div>
-        </div>
-        <div class="credits-grid" id="creditsGrid"></div>
-      </section>
-    </main>
-
-    <!-- Footer Status Bar -->
-    <footer class="daw-footer">
-      <div class="footer-left meta-label">
-        <span>ASHTON DUMAR NORWILL SIMMONDS (DANIEL CAESAR) // TORONTO → LOS ANGELES</span>
-      </div>
-      <div class="footer-right meta-label">
-        <span>Sonic Lineage · 2013–2025</span>
-      </div>
-    </footer>
-  </div>
-
-  <script type="module" src="./js/app.js"></script>
+<body>
+  <a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">跳至内容</a>
+  <div class="paper" aria-hidden="true"></div>
+  <header id="header" class="masthead"></header>
+  <main id="main" tabindex="-1" class="wrap">
+    <div class="loading"><img src="./favicon.svg" width="60" height="60" alt="">DanStudio</div>
+    <noscript>请启用 JavaScript 来浏览唱片和保存听记。</noscript>
+  </main>
+  <footer class="wrap colophon">
+    <a class="wordmark" href="#/"><img src="./favicon.svg" width="35" height="35" alt="">DanStudio</a>
+    <div class="foot-links">
+      <a href="./studio.html" data-studio>Daniel 混音台</a>
+      <a href="#/vault">单曲与未收录</a>
+      <a href="#/about">资料与隐私</a>
+      <button data-action="top">回到顶部 ↑</button>
+    </div>
+  </footer>
+  <aside id="player" hidden aria-label="正在播放"></aside>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <dialog id="overlay" aria-labelledby="dialogTitle"></dialog>
+  <input type="file" id="audioInput" multiple accept="audio/*,.wav,.m4a,.mp3,.flac,.ogg,.aac,.webm" hidden>
+  <input type="file" id="restoreInput" accept="application/json,.json" hidden>
+  <audio id="localAudio" preload="metadata"></audio>
+  <script type="module" src="./js/shop.js"></script>
 </body>
 </html>

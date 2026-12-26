@@ -1,17 +1,18 @@
+import { releases } from './releases.js';
 // ============================================================================
-// DANIEL CAESAR // COMPLETE SONIC ARCHIVE DATASET (2013 - 2025)
+// DANIEL CAESAR // LISTENING NOTES AND ARCHIVE (2014 - 2025)
 // Includes Studio Albums, EPs, Track-by-Track Credits, Stems/Mixing,
 // Samples/Interpolations, and Non-Album / SoundCloud / Unreleased Vault.
 // ============================================================================
 
-export const ERAS = [
+const archive = [
   {
     id: 'birds',
-    year: '2013',
+    year: '2014',
     title: 'Birds of Paradise',
     type: 'Debut EP · IXXI Collective',
     label: 'Independent / SoundCloud',
-    releaseDate: '2013',
+    releaseDate: '2014-01-04',
     keySignature: 'Em7',
     bpm: 68,
     chordFreqs: [164.81, 196.0, 246.94, 293.66, 369.99],
@@ -22,7 +23,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'Medulla Oblongata',
-        duration: '3:12',
         bpm: 66,
         key: 'Em7',
         feats: [],
@@ -40,7 +40,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Birds of Paradise',
-        duration: '3:44',
         bpm: 70,
         key: 'Gmaj7',
         feats: [],
@@ -58,7 +57,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Scream',
-        duration: '2:58',
         bpm: 72,
         key: 'Am9',
         feats: [],
@@ -92,7 +90,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'End of the Road',
-        duration: '3:05',
         bpm: 72,
         key: 'Dm9',
         feats: [],
@@ -110,7 +107,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Violet',
-        duration: '3:48',
         bpm: 76,
         key: 'Fmaj7',
         feats: [],
@@ -128,7 +124,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Chevalier',
-        duration: '3:21',
         bpm: 68,
         key: 'Cmaj7',
         feats: [],
@@ -145,7 +140,6 @@ export const ERAS = [
       {
         num: '04',
         title: 'Casablanca',
-        duration: '3:36',
         bpm: 75,
         key: 'Bbmaj7',
         feats: [],
@@ -162,7 +156,6 @@ export const ERAS = [
       {
         num: '05',
         title: "We'll Always Have Paris",
-        duration: '4:02',
         bpm: 80,
         key: 'Ebmaj7',
         feats: ['Sean Leon'],
@@ -180,7 +173,6 @@ export const ERAS = [
       {
         num: '06',
         title: 'Pseudo',
-        duration: '3:19',
         bpm: 70,
         key: 'Gm9',
         feats: [],
@@ -197,7 +189,6 @@ export const ERAS = [
       {
         num: '07',
         title: 'Porn Star',
-        duration: '3:54',
         bpm: 73,
         key: 'Fm9',
         feats: [],
@@ -231,7 +222,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'Trinity Bellwoods',
-        duration: '2:14',
         bpm: 64,
         key: 'C#m9',
         feats: [],
@@ -248,7 +238,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Death & Taxes',
-        duration: '4:09',
         bpm: 72,
         key: 'E9',
         feats: [],
@@ -266,7 +255,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Paradise',
-        duration: '4:52',
         bpm: 84,
         key: 'Amaj7',
         feats: ['BADBADNOTGOOD', 'Sean Leon'],
@@ -284,7 +272,6 @@ export const ERAS = [
       {
         num: '04',
         title: 'A Cappella',
-        duration: '1:58',
         bpm: 66,
         key: 'F#m7',
         feats: [],
@@ -300,7 +287,6 @@ export const ERAS = [
       {
         num: '05',
         title: 'Streetcar',
-        duration: '4:06',
         bpm: 76,
         key: 'Bbmaj7',
         feats: [],
@@ -318,7 +304,6 @@ export const ERAS = [
       {
         num: '06',
         title: 'Show No Regret',
-        duration: '3:31',
         bpm: 70,
         key: 'Dm7',
         feats: [],
@@ -335,7 +320,6 @@ export const ERAS = [
       {
         num: '07',
         title: 'Little Rowboat',
-        duration: '3:44',
         bpm: 65,
         key: 'Gmaj7',
         feats: [],
@@ -369,7 +353,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'Get You',
-        duration: '4:38',
         bpm: 74,
         key: 'Amaj7',
         feats: ['Kali Uchis'],
@@ -387,7 +370,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Best Part',
-        duration: '3:29',
         bpm: 75,
         key: 'Dmaj7',
         feats: ['H.E.R.'],
@@ -405,7 +387,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Hold Me Down',
-        duration: '3:51',
         bpm: 76,
         key: 'Fm9',
         feats: [],
@@ -423,7 +404,6 @@ export const ERAS = [
       {
         num: '04',
         title: "Neu Roses (Transgressor's Song)",
-        duration: '3:01',
         bpm: 70,
         key: 'G#m7',
         feats: [],
@@ -441,7 +421,6 @@ export const ERAS = [
       {
         num: '05',
         title: 'Loose',
-        duration: '3:05',
         bpm: 68,
         key: 'C#m7',
         feats: [],
@@ -459,7 +438,6 @@ export const ERAS = [
       {
         num: '06',
         title: 'We Find Love',
-        duration: '4:14',
         bpm: 72,
         key: 'Ebmaj7',
         feats: [],
@@ -477,7 +455,6 @@ export const ERAS = [
       {
         num: '07',
         title: 'Blessed',
-        duration: '4:01',
         bpm: 69,
         key: 'Fmaj7',
         feats: [],
@@ -495,7 +472,6 @@ export const ERAS = [
       {
         num: '08',
         title: 'Take Me Away',
-        duration: '3:46',
         bpm: 73,
         key: 'Bbm9',
         feats: ['Syd'],
@@ -513,7 +489,6 @@ export const ERAS = [
       {
         num: '09',
         title: 'Transform',
-        duration: '4:40',
         bpm: 71,
         key: 'Dbmaj7',
         feats: ['Charlotte Day Wilson'],
@@ -531,7 +506,6 @@ export const ERAS = [
       {
         num: '10',
         title: 'Freudian',
-        duration: '10:02',
         bpm: 66,
         key: 'F#m9',
         feats: [],
@@ -566,7 +540,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'Entropy',
-        duration: '4:21',
         bpm: 78,
         key: 'Bbm9',
         feats: [],
@@ -584,7 +557,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Cyanide',
-        duration: '3:14',
         bpm: 88,
         key: 'Fm7',
         feats: [],
@@ -602,7 +574,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Love Again',
-        duration: '3:34',
         bpm: 82,
         key: 'Ebmaj7',
         feats: ['Brandy'],
@@ -620,7 +591,6 @@ export const ERAS = [
       {
         num: '04',
         title: 'Frontal Lobe Muzik',
-        duration: '3:49',
         bpm: 92,
         key: 'Gm7',
         feats: ['Pharrell Williams'],
@@ -638,7 +608,6 @@ export const ERAS = [
       {
         num: '05',
         title: 'Open Up',
-        duration: '4:26',
         bpm: 74,
         key: 'Cm9',
         feats: [],
@@ -655,7 +624,6 @@ export const ERAS = [
       {
         num: '06',
         title: 'Restore the Feeling',
-        duration: '3:34',
         bpm: 79,
         key: 'Abmaj7',
         feats: ['Sean Leon', 'Jacob Collier'],
@@ -673,7 +641,6 @@ export const ERAS = [
       {
         num: '07',
         title: 'Superposition',
-        duration: '4:23',
         bpm: 76,
         key: 'Dmaj7',
         feats: ['John Mayer'],
@@ -691,7 +658,6 @@ export const ERAS = [
       {
         num: '08',
         title: 'Too Deep to Turn Back',
-        duration: '5:18',
         bpm: 72,
         key: 'Em9',
         feats: [],
@@ -708,7 +674,6 @@ export const ERAS = [
       {
         num: '09',
         title: 'Complexities',
-        duration: '3:51',
         bpm: 70,
         key: 'F#m7',
         feats: [],
@@ -725,7 +690,6 @@ export const ERAS = [
       {
         num: '10',
         title: 'Are You Ok?',
-        duration: '6:33',
         bpm: 65,
         key: 'Cmaj7',
         feats: [],
@@ -746,7 +710,7 @@ export const ERAS = [
     id: 'neverenough',
     year: '2023',
     title: 'Never Enough',
-    type: 'Studio Album #3 + Deluxe',
+    type: 'Studio Album #3 + Bonus',
     label: 'Republic Records',
     releaseDate: '2023-04-07',
     keySignature: 'Ebmaj9',
@@ -759,7 +723,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'Ocho Rios',
-        duration: '2:33',
         bpm: 72,
         key: 'Ebmaj9',
         feats: [],
@@ -776,7 +739,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Valentina',
-        duration: '2:34',
         bpm: 84,
         key: 'Fm7',
         feats: [],
@@ -793,7 +755,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Toronto 2014',
-        duration: '4:37',
         bpm: 68,
         key: 'Gmaj7',
         feats: ['Mustafa'],
@@ -810,7 +771,6 @@ export const ERAS = [
       {
         num: '04',
         title: 'Let Me Go',
-        duration: '3:36',
         bpm: 90,
         key: 'Cm7',
         feats: [],
@@ -827,7 +787,6 @@ export const ERAS = [
       {
         num: '05',
         title: 'Do You Like Me?',
-        duration: '3:47',
         bpm: 86,
         key: 'Bbmaj7',
         feats: [],
@@ -844,10 +803,9 @@ export const ERAS = [
       {
         num: '06',
         title: 'Always',
-        duration: '3:45',
         bpm: 74,
         key: 'Cmaj7',
-        feats: ['Summer Walker (Deluxe)'],
+        feats: [],
         writers: ['Ashton Simmonds', 'Jordan Evans', 'Matthew Burnett', 'Chad Hugo'],
         producers: ['Daniel Caesar', 'Dylan Wiggins', 'Rami Yacoub'],
         hasSample: false,
@@ -861,7 +819,6 @@ export const ERAS = [
       {
         num: '07',
         title: 'Cool',
-        duration: '4:04',
         bpm: 66,
         key: 'Dm7',
         feats: [],
@@ -878,7 +835,6 @@ export const ERAS = [
       {
         num: '08',
         title: 'Disillusioned',
-        duration: '4:01',
         bpm: 78,
         key: 'G#m9',
         feats: ['serpentwithfeet'],
@@ -895,7 +851,6 @@ export const ERAS = [
       {
         num: '09',
         title: "Buyer's Remorse",
-        duration: '2:32',
         bpm: 94,
         key: 'Emaj7',
         feats: ['Omar Apollo'],
@@ -912,7 +867,6 @@ export const ERAS = [
       {
         num: '10',
         title: 'Shot My Baby',
-        duration: '4:28',
         bpm: 75,
         key: 'Am7',
         feats: [],
@@ -929,7 +883,6 @@ export const ERAS = [
       {
         num: '11',
         title: 'Pain Is Inevitable',
-        duration: '4:55',
         bpm: 70,
         key: 'F#m7',
         feats: [],
@@ -946,7 +899,6 @@ export const ERAS = [
       {
         num: '12',
         title: 'Homiesexual',
-        duration: '3:50',
         bpm: 80,
         key: 'Dbmaj7',
         feats: ['Ty Dolla $ign'],
@@ -963,7 +915,6 @@ export const ERAS = [
       {
         num: '13',
         title: 'Vince Van Gogh',
-        duration: '2:44',
         bpm: 72,
         key: 'Bm7',
         feats: [],
@@ -980,7 +931,6 @@ export const ERAS = [
       {
         num: '14',
         title: 'Superpowers',
-        duration: '2:54',
         bpm: 96,
         key: 'Abmaj7',
         feats: [],
@@ -997,7 +947,6 @@ export const ERAS = [
       {
         num: '15',
         title: 'Unstoppable',
-        duration: '4:09',
         bpm: 74,
         key: 'Ebmaj9',
         feats: [],
@@ -1013,8 +962,7 @@ export const ERAS = [
       },
       {
         num: '16',
-        title: 'Please Do Not Lean (Deluxe)',
-        duration: '4:00',
+        title: 'Please Do Not Lean',
         bpm: 77,
         key: 'Fmaj7',
         feats: ['BADBADNOTGOOD'],
@@ -1048,7 +996,6 @@ export const ERAS = [
       {
         num: '01',
         title: 'Rain Down',
-        duration: '3:48',
         bpm: 72,
         key: 'Amaj9',
         feats: ['Sampha'],
@@ -1065,7 +1012,6 @@ export const ERAS = [
       {
         num: '02',
         title: 'Have a Baby (With Me)',
-        duration: '3:22',
         bpm: 75,
         key: 'Dmaj7',
         feats: [],
@@ -1082,7 +1028,6 @@ export const ERAS = [
       {
         num: '03',
         title: 'Call on Me',
-        duration: '3:36',
         bpm: 70,
         key: 'F#m7',
         feats: [],
@@ -1099,7 +1044,6 @@ export const ERAS = [
       {
         num: '04',
         title: 'Baby Blue',
-        duration: '4:15',
         bpm: 68,
         key: 'Ebmaj7',
         feats: ['Norwill Simmonds'],
@@ -1116,7 +1060,6 @@ export const ERAS = [
       {
         num: '05',
         title: 'Root of All Evil',
-        duration: '3:44',
         bpm: 74,
         key: 'Cm7',
         feats: [],
@@ -1133,7 +1076,6 @@ export const ERAS = [
       {
         num: '06',
         title: 'Who Knows',
-        duration: '3:28',
         bpm: 76,
         key: 'Gmaj7',
         feats: [],
@@ -1150,7 +1092,6 @@ export const ERAS = [
       {
         num: '07',
         title: 'Moon',
-        duration: '4:12',
         bpm: 67,
         key: 'Bbmaj7',
         feats: ['Bon Iver'],
@@ -1167,7 +1108,6 @@ export const ERAS = [
       {
         num: '08',
         title: 'Touching God',
-        duration: '4:30',
         bpm: 73,
         key: 'Fm9',
         feats: ['Yebba', 'Blood Orange'],
@@ -1184,7 +1124,6 @@ export const ERAS = [
       {
         num: '09',
         title: 'Sign of the Times',
-        duration: '3:39',
         bpm: 78,
         key: 'Em7',
         feats: [],
@@ -1201,7 +1140,6 @@ export const ERAS = [
       {
         num: '10',
         title: "Emily's Song",
-        duration: '3:15',
         bpm: 65,
         key: 'Cmaj7',
         feats: [],
@@ -1218,7 +1156,6 @@ export const ERAS = [
       {
         num: '11',
         title: 'No More Loving (On Women I Don\'t Love)',
-        duration: '3:52',
         bpm: 82,
         key: 'Gm7',
         feats: ['646yf4t'],
@@ -1235,7 +1172,6 @@ export const ERAS = [
       {
         num: '12',
         title: 'Sins of the Father',
-        duration: '5:24',
         bpm: 66,
         key: 'Amaj9',
         feats: ['Bon Iver'],
@@ -1256,6 +1192,28 @@ export const ERAS = [
 // ============================================================================
 // OFF-ALBUM SINGLES, SOUNDCLOUD ARCHIVE, YOUTUBE LEAKS & UNRELEASED DEMOS
 // ============================================================================
+// The shop and studio always refer to the same edition, including bonus tracks.
+export const ERAS = archive.map(era=>{
+  const release=releases[era.id];
+  return {...era, releaseDate:release.date, year:release.date.slice(0,4),
+    tracks:release.tracks.map(([title,seconds],i)=>{
+      const base=era.tracks[i];
+      const extra={
+        num:String(i+1).padStart(2,'0'),bpm:null,key:null,
+        title:title.split(' (feat.')[0],
+        feats:[title.match(/\(feat\. (.+?)\)/)?.[1]].filter(Boolean),
+        hasSample:false,hasChoir:false,writers:[],producers:[],
+        stems:[
+          {ch:'CH 1 // SOFT',desc:'调节第一组合成声部的强弱。',level:73},
+          {ch:'CH 2 // BRIGHT',desc:'调节另一组合成声部，与第一组对比。',level:67}
+        ]
+      };
+      return {...(base||extra),duration:Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),
+        bonus:title.includes('[Bonus]')};
+    })
+  };
+});
+
 export const VAULT_ITEMS = [
   {
     id: 'v-japanese-denim',
@@ -1267,8 +1225,8 @@ export const VAULT_ITEMS = [
     feats: [],
     producers: ['Jordan Evans', 'Matthew Burnett'],
     instruments: '标志性灵魂电吉他琶音、温润电贝斯、极简鼓组、饱满真假声',
-    sampleNote: '未收录于任何正式录音室专辑，却成为 Daniel Caesar 播放量破十亿的代表作之一（后偶尔附于黑胶合集）。',
-    desc: '2016年10月作为独立单曲发行，奠定了他“浪漫极简灵魂乐”的全球知名度。'
+    sampleNote: 'Apple Music 美国区将这首歌列为《Get You - Single》的第二首。',
+    desc: '从开头的吉他听到尾声，看看人声在什么时候开始比伴奏更有冲劲。'
   },
   {
     id: 'v-wont-live-here',
@@ -1280,8 +1238,8 @@ export const VAULT_ITEMS = [
     feats: [],
     producers: ['Jordan Evans'],
     instruments: '独奏原声钢琴、微妙环境低音、极度脆弱的人声',
-    sampleNote: '早年在 SoundCloud 与 YouTube 广为流传的钢琴叙事单曲，后偶作为黑胶加曲收录。',
-    desc: '“Where am I if you\'re not there?”——成名前夜最催泪的代表作之一，靠纯钢琴与真挚唱腔积累了核心死忠听众。'
+    sampleNote: '可以和《Freudian》中的《Blessed》对照着听，留意两首歌给钢琴和人声留下的空间。',
+    desc: '留意钢琴尾音和人声的起伏。一句唱完，先听听下一个音落下前有多安静。'
   },
   {
     id: 'v-who-hurt-you',
@@ -1294,20 +1252,20 @@ export const VAULT_ITEMS = [
     producers: ['Jordan Evans', 'Matthew Burnett', 'T-Pain (Vocal Production)'],
     instruments: '夜间迷幻 R&B 合成器、Auto-Tune 微妙人声点缀、沉稳贝斯',
     sampleNote: '与 T-Pain 共同打磨人声制作质感，在《Freudian》爆红后作为夜间都市情绪单曲独立发行。',
-    desc: '探讨巡演孤独与过往情感创伤的独立单曲，声响比《Freudian》更偏夜色与感官化。'
+    desc: '把耳朵留给低频。歌曲里哪些时刻让你觉得主唱很近，身后的空间又很深？'
   },
   {
     id: 'v-waiting-in-vain',
     title: 'Waiting in Vain',
     year: '2024-02',
     category: 'single',
-    categoryLabel: '影视原声翻唱采样',
+    categoryLabel: '电影相关翻唱单曲',
     platform: 'Bob Marley: One Love OST',
     feats: [],
     producers: ['Daniel Caesar', 'Dylan Wiggins'],
     instruments: '现代 Neo-Soul 吉他、柔和雷鬼律动贝斯、丝绒和声',
     sampleNote: '翻唱并重新编曲自雷鬼传奇 Bob Marley & The Wailers 1977 年经典《Waiting in Vain》。',
-    desc: '为传记电影《Bob Marley: One Love》原声带录制的现代 R&B 重制版，致敬其牙买加血统根源。'
+    desc: '收录于《Bob Marley: One Love》电影相关发行。先听吉他切分，再数一数和声出现的地方。'
   },
   {
     id: 'v-porcelain',

@@ -18,6 +18,7 @@ export class AmbientDawEngine {
 
     this.padOscs = [];
     this.lfo = null;
+    this.modGain = null;
     this.noiseSource = null;
 
     this.params = {
@@ -72,7 +73,7 @@ export class AmbientDawEngine {
 
     // Tape Grain Noise Channel
     this.noiseGain = this.ctx.createGain();
-    this.noiseGain.gain.value = (this.params.noise / 100) * 0.045;
+    this.noiseGain.gain.value = (this.params.noise / 100) * 0.05;
     this.noiseGain.connect(this.filterNode);
   }
 
@@ -96,7 +97,7 @@ export class AmbientDawEngine {
 
     // Breathing LFO modulating filter cutoff gently
     this.lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
+    const lfoGain = this.modGain = this.ctx.createGain();
     this.lfo.frequency.value = this.breathRate;
     lfoGain.gain.value = 260;
     this.lfo.connect(lfoGain);
@@ -140,14 +141,16 @@ export class AmbientDawEngine {
 
   _stopVoices() {
     if (this.padOscs.length) {
-      this.padOscs.forEach(({ osc }) => {
-        try { osc.stop(); osc.disconnect(); } catch (_) {}
+      this.padOscs.forEach(({ osc, oscGain }) => {
+        try { osc.stop(); osc.disconnect(); oscGain.disconnect(); } catch (_) {}
       });
       this.padOscs = [];
     }
     if (this.lfo) {
       try { this.lfo.stop(); this.lfo.disconnect(); } catch (_) {}
       this.lfo = null;
+      this.modGain?.disconnect();
+      this.modGain = null;
     }
     if (this.noiseSource) {
       try { this.noiseSource.stop(); this.noiseSource.disconnect(); } catch (_) {}
@@ -162,9 +165,11 @@ export class AmbientDawEngine {
     }
 
     if (this.isPlaying) {
+      this.masterGain.gain.setTargetAtTime(0,this.ctx.currentTime,.012);
       this._stopVoices();
       this.isPlaying = false;
     } else {
+      this.masterGain.gain.setTargetAtTime((this.params.gain/100)*.35,this.ctx.currentTime,.02);
       this._startVoices();
       this.isPlaying = true;
     }
@@ -211,7 +216,7 @@ export class AmbientDawEngine {
     } else if (name === 'noise' && this.noiseGain) {
       this.noiseGain.gain.setTargetAtTime((value / 100) * 0.05, now, 0.05);
     } else if (name === 'gain' && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime((value / 100) * 0.35, now, 0.05);
+      this.masterGain.gain.setTargetAtTime(this.isPlaying ? (value / 100) * 0.35 : 0, now, 0.05);
     }
   }
 
