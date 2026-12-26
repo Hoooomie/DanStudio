@@ -66,7 +66,11 @@ export function initTools(state,engine,knobs,rerender) {
     };
   };
   document.addEventListener('click',e=>{
-    if(e.target.closest('a.original-link')&&engine.isPlaying)$('#playAmbientBtn').click();
+    if(!e.target.closest('a.original-link'))return;
+    if(navigator.onLine===false) {
+      e.preventDefault();
+      message('当前离线','<p>恢复网络后即可前往音乐平台。混音台和听音室仍然可以使用。</p>');
+    } else if(engine.isPlaying)$('#playAmbientBtn').click();
   });
   window.addEventListener('pagehide',()=>{
     if(engine.isPlaying)$('#playAmbientBtn').click();

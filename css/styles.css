@@ -669,3 +669,5 @@ a.original-link { color: var(--copper); }
   .now-links,.sound-tools { gap: 9px; }
   .view-tab { font-size: 11px; }
 }
+[data-theme=night] :is(.monitor-meta,.monitor-state,#monitorChordReadout) { color:#673821; }
+[data-theme=night] #playIcon { color: #40231a; }

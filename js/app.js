@@ -60,6 +60,16 @@ function init() {
   initTimeline();
   initTabsAndFilters();
   initTools(state,engine,knobs,renderInspector);
+  if(firstOpen.get('return')==='room') {
+    const link=document.querySelector('.studio-nav a[href$="#/room"]');
+    link.textContent='返回原听音室';
+    link.addEventListener('click',e=>{
+      e.preventDefault();
+      if(engine.isPlaying)els.playBtn.click();
+      window.close();
+      setTimeout(()=>message('播放队列还在原标签页','<p>请关闭当前混音台标签，或切回刚才打开听音室的标签页。本机音频不会传给其他页面。</p>'),120);
+    });
+  }
   const era=ERAS.find(e=>e.id===firstOpen.get('album'))||ERAS.find(e=>e.id==='freudian');
   const track=era.tracks[Number(firstOpen.get('track'))-1]||era.tracks[0];
   const preset=readPreset(new URLSearchParams(location.hash.slice(1)).get('mix'),track.stems.length);
@@ -279,6 +289,7 @@ function searchAll() {
 function setUrl() {
   const [album,num]=state.selectedTrackKey.split('::');
   const next=mixLink({id:album},{num});
+  if(firstOpen.get('return')==='room')next.searchParams.set('return','room');
   if(state.activeView!=='studio') next.searchParams.set('view',state.activeView);
   if(firstOpen.has('q')&&els.searchInput.value===firstOpen.get('q'))next.searchParams.set('q',els.searchInput.value);
   if(firstOpen.get('album')===album&&Number(firstOpen.get('track'))===Number(num)&&location.hash.startsWith('#mix='))next.hash=location.hash;

@@ -7,10 +7,22 @@ import {
 import { icon, iconBtn, image, esc, savedBtn, empty } from './ui.js';
 import {
   masthead, picks, home, hero, shelfStrip, catalog, artistPage, albumPage, songPage, routesPage,
-  routePage, collectionPage, tapePage, vaultPage, aboutPage, notFound, searchResults,
+  routePage, collectionPage, tapePage, vaultPage, aboutPage, notFound, searchResults, logCard,
 } from './views.js';
-import { roomPage, attachRoom, soundAction, leaveRoom, hasLocalQueue } from './room.js';
+import { roomPage, attachRoom, soundAction, leaveRoom, hasLocalQueue, pauseForExternal, fileFor, pairSong, pairedSong } from './room.js';
 
+import { buildSession, choose, mixSummary } from './mixtape.js';
+import { notebook, monthFor, journalResults } from './journal.js';
+import { composer } from './mixview.js';
+import { openOffline } from './offline.js';
+const mixes=new Map();
+function roll(options) {
+  const session=mixes.get(historyKey);
+  const next=choose(session,options,shelf);
+  if(session.tracks.map(t=>t.id).join(',')===next.tracks.map(t=>t.id).join(','))notify('已经是这组条件下的歌单。可以取消保留，或调整时长。');
+  remember(mixes,historyKey,next);
+  refresh();
+}
 const $ = selector => document.querySelector(selector);
 const main = $('#main'), dialog = $('#overlay'), toast = $('#notice');
 const homeState={ pick:picks[0], mood:'' };
@@ -26,7 +38,7 @@ function readDraft(key) {
   if(drafts.has(key)) return drafts.get(key);
   try {
     const d=JSON.parse(sessionStorage.getItem(key));
-    if (d && typeof d.body==='string' && d.body.length<=800 && /^\d{4}-\d\d-\d\d$/.test(d.date)
+    if (d && typeof d.body==='string' && d.body.length<=800 && (d.date===''||/^\d{4}-\d\d-\d\d$/.test(d.date))
       && Number.isInteger(d.stars)&&d.stars>=0&&d.stars<=5) return d;
   } catch {}
   return null;
@@ -41,7 +53,6 @@ function keepDraft() {
   const data=new FormData(form);
   const d={date:data.get('date'),body:data.get('body'),stars:Number(data.get('stars'))};
   const key=draftKey(form.dataset.id,form.dataset.ref);
-  if(!d.date)return;
   remember(drafts,key,d);
   try { sessionStorage.setItem(key,JSON.stringify(d)); } catch {}
   $('#draftInfo').hidden=false;
@@ -59,6 +70,8 @@ function updateCrumb() {
   let label;
   const [,from,key]=parent.split('?')[0].split('/');
   if(searches.has(parentKey()))label='搜索结果';
+  else if(from==='mixtape')label='回到选歌';
+  else if(page==='mixtape'&&from==='song')label='回到歌曲';
   else if(from==='route'&&routeById.has(key))label='回到路线';
   else if(from==='collection')label='我的唱片柜';
   else if(from==='mix'||from==='tape')label='回到歌单';
@@ -118,7 +131,7 @@ function parse() {
 }
 
 const names={'':'发现',catalog:'唱片库',routes:'导听路线',collection:'我的唱片柜',vault:'单曲与未收录',
-  room:'听音室',about:'资料与隐私',mix:'我的歌单',tape:'分享的歌单'};
+  mixtape:'按时长选歌',room:'听音室',about:'资料与隐私',mix:'我的歌单',tape:'分享的歌单'};
 function renderPage() {
   switch(page) {
     case '':return home(homeState);
@@ -131,6 +144,9 @@ function renderPage() {
     case 'collection':return collectionPage(id||'likes');
     case 'mix':return id?tapePage(id,params):notFound();
     case 'tape':return tapePage('',params);
+    case 'mixtape':
+      if(!mixes.has(historyKey)) remember(mixes,historyKey,buildSession(params,shelf));
+      return composer(mixes.get(historyKey));
     case 'room':return roomPage();
     case 'vault':return vaultPage(id);
     case 'about':return aboutPage();
@@ -149,6 +165,7 @@ function render({restore=false,refresh=false}={}) {
   const action=active?.dataset.action, target=active?.dataset.id;
   const activeId=active?.id;
   parse();
+  if (!refresh&&!toast.hidden) { toast.hidden=true;clearTimeout(toastTimer); }
   leaveRoom();
   updateHeader();
   main.innerHTML=renderPage();
@@ -274,7 +291,7 @@ function logForm(item,log) {
   const stars=initial?.stars||0;
   openDialog(log?'编辑听记':'写听记',`<form id="logForm" data-ref="${item.id}" data-id="${log?.id||''}">
     <div class="item-line">${image(coverOf(item))}<span><strong>${esc(displayName(item))}</strong><small>${esc(item.artist.name)}</small></span></div>
-    <label>聆听日期<input name="date" type="date" required max="${today()}" value="${initial?.date||today()}"></label>
+    <label>聆听日期<input name="date" type="date" required max="${today()}" value="${initial?.date??today()}"></label>
     <fieldset class="rating"><legend>喜欢程度（可选）</legend>
       <input name="stars" type="hidden" value="${stars}">
       ${[1,2,3,4,5].map(i=>`<button type="button" data-action="rate" data-id="${i}" aria-label="${i} 星" aria-pressed="${i<=stars}">${icon('star',25,i<=stars)}</button>`).join('')}
@@ -424,6 +441,43 @@ function actionFor(button) {
       updateHeader();$('[data-action=theme]').focus({preventScroll:true});
       break;
     }
+    case 'logView':
+      Object.assign(notebook,{view:key,limit:20,day:'',query:''});refresh();break;
+    case 'logMonth':
+      Object.assign(notebook,{month:key,limit:20,day:'',query:''});refresh();break;
+    case 'logDay':
+      Object.assign(notebook,{day:key===notebook.day?'':key,limit:20,query:''});refresh();
+      if (notebook.day&&matchMedia('(max-width:760px)').matches)
+        $('#matchingLogs').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+      break;
+    case 'moreLogs':{
+      const pos=notebook.limit;
+      notebook.limit+=20;
+      $('#matchingLogs').innerHTML=journalResults(logCard);
+      $('#matchingLogs').querySelectorAll('.log a')[pos*2]?.focus({preventScroll:true});
+      break;
+    }
+    case 'monthTape':{
+      const model=monthFor(shelf.logs,notebook.month);
+      tapeForm({name:model.label+'的听记',tracks:model.tracks.slice(0,40)});
+      break;
+    }
+    case 'budget':if(button.getAttribute('aria-pressed')!=='true')roll({minutes:Number(key)});break;
+    case 'mixMood':if(button.getAttribute('aria-pressed')!=='true')roll({mood:key});break;
+    case 'remix':roll({});break;
+    case 'holdTrack':{
+      const session=mixes.get(historyKey);
+      const held=session.pins.includes(key);
+      session.pins=held?session.pins.filter(id=>id!==key):[...session.pins,key];
+      refresh();
+      notify(held?'已取消保留':'已保留《'+refs.get(key).name+'》，换一批后留在开头');
+      break;
+    }
+    case 'saveRoll':{
+      const mix=mixSummary(mixes.get(historyKey));
+      tapeForm({name:mix.name,tracks:mix.songs});break;
+    }
+    case 'shareRoll':share(null,mixSummary(mixes.get(historyKey)));break;
     case 'search':showSearch();break;
     case 'close':closeDialog();break;
     case 'term':
@@ -501,12 +555,19 @@ function actionFor(button) {
     case 'newTape':tapeForm({tracks:key?[key]:[]});break;
     case 'rename':tapeForm({tape:findTape(key)});break;
     case 'add':addSong(key);break;
+    case 'lookupLocal':pairDialog(Number(key));break;
+    case 'matchLocal':{
+      pairSong(Number(key),ref);
+      closeDialog();notify(ref?'已关联《'+refs.get(ref).name+'》':'已取消关联');
+      break;
+    }
     case 'append':addTo(findTape(key),ref);break;
     case 'addToTape':picker(findTape(key));break;
     case 'moveUp':case 'moveDown':case 'removeSong':changeOrder(action,key);break;
     case 'deleteTape':confirmAction('删除「'+findTape(key).name+'」？','歌单将从这台设备移除。已经分享的链接仍然有效。','删除',()=>{
       change(s=>{s.tapes=s.tapes.filter(t=>t.id!==key);});navigate('#/collection/tapes',true);notify('歌单已删除');
     });break;
+    case 'offline':openOffline(openDialog);break;
     case 'backup':download(new Blob([JSON.stringify(shelf,null,2)],{type:'application/json'}),'DanStudio-'+today()+'.json');break;
     case 'restore':$('#restoreInput').click();break;
     default:soundAction(button,notify,confirmAction);
@@ -518,13 +579,25 @@ document.addEventListener('click',e=>{
   const link=e.target.closest('a[href]');
   if (link) {
     const href=link.getAttribute('href');
+    if (navigator.onLine === false && link.protocol.startsWith('http') && link.origin !== location.origin) {
+      e.preventDefault();
+      alertUser('当前离线，恢复网络后即可前往外部平台。');
+      return;
+    }
     if (href.startsWith('#/')) {
       e.preventDefault();
       if (link.hasAttribute('data-back')&&[history.state?.parent?.split('?')[0],history.state?.parent].includes(href)) history.back();
       else if (href===lastPath) {closeDialog();main.focus({preventScroll:true});window.scrollTo(0,0);}
       else navigate(href);
     } else if (link.hasAttribute('data-studio')&&hasLocalQueue()) {
-      link.target='_blank';link.rel='noopener noreferrer';
+      e.preventDefault();
+      const target=new URL(link.href);
+      const hadFiles=pauseForExternal();
+      if(hadFiles)target.searchParams.set('return','room');
+      window.open(target.href,'_blank','noopener,noreferrer');
+      if(hadFiles)notify('本机队列保留在这个标签页。');
+    } else if(link.target==='_blank'&&hasLocalQueue()&&/^(music\.apple\.com|soundcloud\.com)$/.test(link.hostname)) {
+      pauseForExternal();
     }
     return;
   }
@@ -555,11 +628,17 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
   const field=e.target;
+  if (field.id==='logQuery') {
+    notebook.query=field.value;
+    notebook.limit=20;
+    $('#matchingLogs').innerHTML=journalResults(logCard);
+  }
   if (field.closest('#logForm'))keepDraft();
   if (field.id==='query') {
     $('#results').innerHTML=searchResults(field.value);
     $('#results').scrollTop=0;
   }
+  if(field.id==='localQuery')showPairings(Number(field.dataset.id),field.value);
   if (field.id==='chooseSong') {
     showChoices(findTape(field.dataset.id),field.value);
     $('#chooseResults').scrollTop=0;
@@ -567,6 +646,11 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const field=e.target;
+  if (field.id==='journalMonth') {
+    Object.assign(notebook,{month:field.value,limit:20,day:'',query:''});refresh();
+  }
+  if (field.id==='freshOnly') roll({fresh:field.checked});
+  if (field.id==='preferLater') roll({prefer:field.checked});
   if (field.id==='artistFilter') setFilter('artist',field.value);
   if (field.id==='sortFilter') setFilter('order',field.value);
   if (field.id==='restoreInput') {restore(field.files[0]);field.value='';}
@@ -579,3 +663,25 @@ document.addEventListener('keydown',e=>{
   }
 });
 render();
+
+function showPairings(i,query) {
+  const list=query.trim()?search(query).filter(x=>x.group==='songs').map(x=>x.item):
+    [...new Set([...shelf.later,...shelf.likes,'freudian.1','freudian.2','v-japanese-denim','freudian.9'])].map(k=>refs.get(k)).filter(t=>t?.album);
+  $('#pairResults').innerHTML=list.length?list.map(t=>`<button class="result-row" data-action="matchLocal" data-id="${i}" data-ref="${t.id}">
+    ${image(t.album)}<span><strong>${esc(displayName(t))}</strong><small>${esc(t.artist.name+' · '+t.album.name)}</small></span>
+    ${icon(t===pairedSong(i)?'check':'link',17)}</button>`).join(''):empty('没有找到曲目','换个歌名、音乐人或专辑名试试。');
+  $('#pairResults').scrollTop=0;
+}
+function pairDialog(i) {
+  const file=fileFor(i);
+  if(!file)return;
+  const song=pairedSong(i);
+  openDialog('关联曲目',`<p>${esc(file.name)}</p>
+    <p class="fine">${song?'当前关联《'+esc(displayName(song))+'》。':''}只在这个标签页匹配，不上传文件或文件名。</p>
+    <label class="search-field">${icon('search',18)}
+      <input id="localQuery" data-id="${i}" aria-label="查找要关联的曲目" type="search" maxlength="100" autocomplete="off" placeholder="搜索歌名、专辑或音乐人">
+    </label>
+    <div class="results" id="pairResults"></div>
+    ${song?`<button class="underlink" data-action="matchLocal" data-id="${i}" data-ref="">取消关联</button>`:''}`,'wide-dialog','#localQuery');
+  showPairings(i,'');
+}

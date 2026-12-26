@@ -8,6 +8,9 @@ import {
   songLine, recordArt, routeCard, logButton, moodTags, tapeArt, toStudio, sourceLabel,
 } from './ui.js';
 
+import { journal } from './journal.js';
+import { shortCut } from './mixview.js';
+
 export const picks = ['freudian','blonde','isolation','ctrl','lahai','rose','taketime','gemini'].map(id=>refs.get(id));
 const rackOrder = ['blonde','ctrl','redmoon','process','sonder','gemini','mother','sos','alpha','her','hive','taketime','fin'];
 const catalogOrder = [...rackOrder.map(key=>refs.get(key)),...albums.filter(a=>!rackOrder.includes(a.id))];
@@ -16,7 +19,7 @@ const nav = [
   ['collection','我的唱片柜','heart'],['room','听音室','phones'],
 ];
 export function masthead(page) {
-  const active = {song:'catalog',album:'catalog',artist:'catalog',vault:'catalog',route:'routes',mix:'collection',tape:'collection'}[page] ?? page;
+  const active = {song:'catalog',album:'catalog',artist:'catalog',vault:'catalog',route:'routes',mixtape:'routes',mix:'collection',tape:'collection'}[page] ?? page;
   const night=document.documentElement.dataset.theme==='night';
   const links=nav.map(([key,label,symbol])=>`<a class="nav-${key||'home'}" href="#/${key}" ${active===key?'aria-current="page"':''}>${icon(symbol,22)} <span>${label}</span></a>`);
   return `<div class="wrap mast">
@@ -52,7 +55,7 @@ export function hero(album) {
     </a>
     <div class="hero-controls">
       ${iconBtn('pick','prev','上一张推荐','left','', 'round')}
-      <div class="slide-dots">${picks.map((a,i)=>`<button aria-label="推荐 ${i+1}，${esc(a.name)}" data-action="pick" data-id="${i}" aria-pressed="${i===index}"><i></i></button>`).join('')}</div>
+      <span class="slide-counter">${two(index+1)} / ${two(picks.length)}</span><div class="slide-dots">${picks.map((a,i)=>`<button aria-label="推荐 ${i+1}，${esc(a.name)}" data-action="pick" data-id="${i}" aria-pressed="${i===index}"><i></i></button>`).join('')}</div>
       ${iconBtn('pick','next','下一张推荐','right','', 'round')}
       ${shuffleButton()}
     </div>
@@ -78,6 +81,7 @@ export function home({pick,mood}) {
   <section class="block">
     ${heading('跟一条线索听歌','#/routes','全部路线')}
     <div class="tickets">${featured.map(r=>routeCard(r,routes.indexOf(r))).join('')}</div>
+    ${shortCut()}
   </section>
   <section class="block side-b">
     <div>
@@ -122,6 +126,7 @@ export function catalog(params) {
       ${active?`<a class="text-link" href="#/artist/${active.id}">${esc(active.name)} 的专页 ${icon('right',15)}</a>`:''}
       ${(mood||artist||order!=='featured')?'<a class="underlink" href="#/catalog">重置筛选</a>':''}
     </div>
+    <h2 class="sr-only">符合条件的唱片</h2>
     ${picks.length?albumGrid(picks):empty('没有同时符合的唱片','试试其他心情或音乐人。','<a class="btn" href="#/catalog">看全部唱片</a>')}
   </section>
   <section class="block">${heading('按音乐人找')}<div class="artist-grid">${artistList.map(artistRow).join('')}</div></section>`;
@@ -153,7 +158,7 @@ export function artistPage(id) {
       ${heading('在一首歌里相遇')}
       <div class="split">
         <div class="song-list">${connections.map(s=>songLine(s,{cover:true})).join('')}</div>
-        <aside class="well"><h3>顺着合作名单</h3>${linked.map(artistRow).join('')}</aside>
+        <div class="well"><h3>顺着合作名单</h3>${linked.map(artistRow).join('')}</div>
       </div></section>`:''}
     <section class="block">${heading('接着听')}
       <div class="album-grid four">${nextRecords(refs.get(a.pick)).map(({record,reason})=>albumCard(record,{reason})).join('')}</div>
@@ -167,18 +172,22 @@ function detailTop(item,crumb) {
       <button class="text-link" data-action="share" data-id="${item.id}">${icon('share',17)}分享</button>
     </div></div>`;
 }
+function localSlot(items,single=false) {
+  return `<div class="local-songs" data-local-songs="${items.map(t=>t.id).join(',')}" ${single?'data-one':''}></div>`;
+}
+
 function itemActions(item) {
   return `<div class="actions detail-actions">
     ${ext(item.url,sourceLabel(item)+' 听原曲','btn')}
     ${savedBtn(item)}${savedBtn(item,'later')}
     ${logButton(item)}
-  </div>`;
+  </div>${item.album?localSlot([item],true):localSlot(item.tracks)}`;
 }
 function annotations(item) {
   const logs=shelf.logs.filter(l=>l.ref===item.id);
   if (!logs.length) return '';
   return `<section class="block">${heading('我的听记','#/collection/logs','听记本')}
-    ${logs.map(l=>logCard(l)).join('')}</section>`;
+    ${logs.slice(0,5).map(l=>logCard(l)).join('')}${logs.length>5?`<a class="underlink" href="#/collection/logs">到听记本查看全部 ${logs.length} 篇</a>`:''}</section>`;
 }
 function moreLike(album) {
   return `<section class="block">
@@ -209,12 +218,12 @@ export function albumPage(id) {
         <p class="fine">曲序与时长 · ${ext(a.source,a.source===a.url?'Apple Music':'MusicBrainz','underlink')}
         ${a.id==='birds'?' 早期作品采用目录登记日期。':''}</p>
       </section>
-      <aside class="liner">
+      <div class="liner">
         <h2>先听这两首</h2>
         ${[a.lead,a.next].map(n=>a.tracks[n-1]).map(t=>`<a href="${pathOf(t)}" class="cue"><strong>${two(t.n)}　${esc(t.name)} ${icon('chevron',15)}</strong><p>${esc(t.prompt)}</p></a>`).join('')}
         <div class="tags">${moodTags(a)}</div>
         ${inStudio(a)?toStudio(a):''}
-      </aside>
+      </div>
     </div>
     ${annotations(a)}${moreLike(a)}`;
 }
@@ -270,11 +279,12 @@ export function songPage(id) {
         <div class="song-list">${[...adjacent,t].sort((x,y)=>x.n-y.n).map(s=>songLine(s,{marked:s===t && s.n===a.lead})).join('')}</div>
         ${other.length?`<h3 class="subhead">同名曲与其他版本</h3>${other.map(s=>songLine(s,{cover:true})).join('')}`:''}
       </div>
-      <aside class="well">
+      <div class="well">
         <h3>沿着声音走</h3>
         ${[t.artist,...t.guests].map(artistRow).join('')}
-        <div class="actions">${inStudio(t)?toStudio(t):''}<a class="text-link" href="#/room">${icon('phones',18)}对照本机音频</a></div>
-      </aside>
+        <div class="actions">${inStudio(t)?toStudio(t):''}<a class="text-link" href="#/room">${icon('phones',18)}对照本机音频</a>
+          <a class="text-link" href="#/mixtape?from=${t.id}">${icon('tape',18)}从这首歌开始选歌</a></div>
+      </div>
     </section>
     ${annotations(t)}
     ${cross.length?`<section class="block">${heading('收录这首歌的路线','#/routes')}<div class="tickets">${cross.map(r=>routeCard(r,routes.indexOf(r))).join('')}</div></section>`:moreLike(a)}`;
@@ -283,9 +293,10 @@ export function songPage(id) {
 export function routesPage() {
   return `<section class="block first">
     <div class="page-title"><div><h1>导听路线</h1><p>一条线索，四五首歌。去音乐平台听，回来标记进度。</p></div>
-      <button class="btn outlined" data-action="luckyRoute">${icon('shuffle')} 随机出发</button>
+      <div class="actions"><button class="text-link" data-action="luckyRoute">${icon('shuffle')} 随机出发</button>
+        <a href="#/mixtape" class="btn">${icon('tape',18)}按时长选歌</a></div>
     </div>
-    <div class="tickets">${routes.map(routeCard).join('')}</div>
+    <h2 class="sr-only">所有导听路线</h2><div class="tickets">${routes.map(routeCard).join('')}</div>
     </section>
     <section class="block">
     ${heading('同一首歌里的两个人')}
@@ -311,6 +322,7 @@ export function routePage(id) {
       </div>
     </section>
     <section class="route-path">
+      ${localSlot(route.songs)}
       <div class="trail-progress"><strong>已听 ${count} / ${route.songs.length}</strong><progress value="${count}" max="${route.songs.length}" aria-label="导听进度"></progress>
         ${count?`<button class="underlink" data-action="resetRoute" data-id="${id}">重新听</button>`:''}</div>
       ${route.songs.map((t,i)=>`<article id="stop-${i}" class="station ${checked[i]?'heard':''}" tabindex="-1">
@@ -330,15 +342,12 @@ export function routePage(id) {
     </section>`;
 }
 
-export function journalList(logs) {
-  return logs.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(log=>logCard(log)).join('');
-}
-function logCard(log) {
+export function logCard(log) {
   const item=refs.get(log.ref);
   return `<article class="log">
     <a class="log-cover" href="${pathOf(item)}">${image(coverOf(item))}</a>
     <div>
-      <small>${log.date} <span class="stars" aria-label="${log.stars} 星">${'★'.repeat(log.stars)}</span></small>
+      <small>${log.date} <span class="stars" role="img" aria-label="${log.stars?log.stars+' 星':'未评分'}">${'★'.repeat(log.stars)}</span></small>
       <h3><a href="${pathOf(item)}">${esc(displayName(item))} · ${esc(item.artist.name)}</a></h3>
       ${log.body?`<p>${esc(log.body)}</p>`:''}
     </div>
@@ -351,17 +360,15 @@ export function collectionPage(tab='likes') {
   const items=shelf[tab];
   const summary=`<div class="page-title">
     <div><h1>我的唱片柜</h1><p>保存在此浏览器。切换设备前，可以先导出备份。</p></div>
-    <div class="actions"><button data-action="backup" class="text-link">${icon('download',17)}导出</button><button class="text-link" data-action="restore">${icon('share',17)}导入</button></div>
+    <div class="actions"><button data-action="offline" class="text-link">${icon('disc',17)}离线唱片库</button><button data-action="backup" class="text-link">${icon('download',17)}导出</button><button class="text-link" data-action="restore">${icon('share',17)}导入</button></div>
   </div>
   <nav class="collection-tabs" aria-label="我的唱片柜">${Object.entries(tabs).map(([id,label])=>`<a href="#/collection/${id}" ${id===tab?'aria-current="page"':''}>${label} <small>${shelf[id].length}</small></a>`).join('')}</nav>`;
   let content;
   if (tab==='logs') {
-    const artistCount=new Set(items.map(log=>refs.get(log.ref).artist)).size;
-    const dayCount=new Set(items.map(log=>log.date)).size;
-    content=items.length?`<div class="section-head"><h2>${dayCount} 天 · ${artistCount} 组音乐人</h2><button class="btn outlined" data-action="search">找歌写听记</button></div>${journalList(items)}`:
+    content=items.length?journal(logCard):
       empty('还没有听记','从《Freudian》开始。写下今天注意到的一个声音，下次再来听听它有没有变化。',logButton(refs.get('freudian')));
   } else if(tab==='tapes') {
-    content=`<div class="section-head"><h2>我的歌单</h2><button class="btn outlined" data-action="newTape">${icon('plus',17)}新建歌单</button></div>`+
+    content=`<div class="section-head"><h2>我的歌单</h2><div class="actions"><a class="text-link" href="#/mixtape">按时长选歌</a><button class="btn outlined" data-action="newTape">${icon('plus',17)}新建歌单</button></div></div>`+
       (items.length?`<div class="links-grid">${items.map(t=>`<a class="duet" href="#/mix/${t.id}">${tapeArt(t.songs)}<span><strong>${esc(t.name)}</strong><small>${t.songs.length} 首 · ${timeLabel(asSongs(t.songs).reduce((n,t)=>n+t.seconds,0))}</small></span>${icon('chevron',16)}</a>`).join('')}</div>`:
       empty('留一份自己的曲序','点曲目旁的加号，或把一条导听路线存为歌单。','<a href="#/routes" class="btn">选条路线</a>'));
   } else {
@@ -371,7 +378,7 @@ export function collectionPage(tab='likes') {
       ${tracks.length?`<div class="block">${heading('单曲')}<div class="song-list">${tracks.map(t=>songLine(t,{cover:true,controls:tab==='later'?logButton(t)+savedBtn(t,'later',true):''})).join('')}</div></div>`:''}`:
       empty('还没有'+tabs[tab]+'的唱片',tab==='likes'?'看到喜欢的唱片或单曲，点一下爱心就能在这里找到。':'点「想听」留给以后。写下听记后，这条记录会从想听清单中移出。','<a href="#/catalog" class="btn">去逛唱片库</a>');
   }
-  return `<section class="block first">${summary}${content}</section>`;
+  return `<section class="block first">${summary}<h2 class="sr-only">${tabs[tab]}记录</h2>${content}</section>`;
 }
 
 export function tapePage(id,params) {
@@ -392,6 +399,7 @@ export function tapePage(id,params) {
         </div>
       </div>
     </div>
+    ${localSlot(tracks)}
     ${tracks.length?`<section class="song-list block">
       ${tracks.map((t,i)=>songLine(t,{cover:true,controls:personal?
         iconBtn('moveUp',i,'上移 '+t.name,'up',i===0?'disabled':'')+
@@ -456,10 +464,13 @@ export function aboutPage() {
     <p>目录精选 ${artistList.length} 组音乐人的 ${albums.length} 张专辑与 EP、${singleTracks.length} 首独立单曲，共 ${songs.length} 条曲目记录，包含不同版本和重复收录。曲序、署名、发行信息及时长参照各专辑页注明的 Apple Music 美国区版本或 MusicBrainz 条目。时长按秒取整，唱片封面及录音权利归相应权利人所有。本项目为独立乐迷作品。</p>
     <p>导听、情绪分类和相近推荐属于编辑视角。音乐人之间的链接根据收录曲名和联名署名生成，不代表完整合作史。Daniel 混音台中的听感、配器、制作名单、采样及未发行资料仅作为探索线索，部分信息未经核实。</p>
     <h2>我能听到什么？</h2>
-    <p>原曲按钮会在新窗口打开 Apple Music 或 SoundCloud，播放条件取决于当地服务。混音台只演示合成音色，不能分离原曲人声。听音室可以播放你从设备选取的音频。</p>
+    <p>原曲按钮会在新窗口打开 Apple Music 或 SoundCloud，播放条件取决于当地服务。混音台只演示合成音色，不能分离原曲人声。听音室可以播放你从设备选取的音频。歌曲页也可以临时关联自己的文件，歌单中已关联的曲目可按顺序播放。</p>
     <h2>哪些东西会留下？</h2>
     <p>收藏、想听、听记、歌单、路线进度和配色保存在当前浏览器。清除站点数据或使用隐私窗口可能使记录消失。请在「我的唱片柜」导出备份。分享歌单时，只有歌单名和曲目编号进入链接，听记与本机文件不会附上。</p>
-    <p>本机音频由浏览器在设备内处理，离开页面后需重新选择。网站由 GitHub 托管，访问外部音乐平台时由对应平台处理请求。</p>
+    <p>本机音频和曲目关联仅在当前标签页有效，刷新或关闭后需重新选择。听记草稿暂存在当前标签页，听记搜索只在本地进行。网站由 GitHub 托管，访问外部音乐平台时由对应平台处理请求。</p>
+    <h2>离线使用</h2>
+    <p>在「我的唱片柜」保存一份离线唱片库，以后可以从同一浏览器打开。在手机浏览器菜单里添加到主屏幕，下回更容易找到。浏览器可能在存储空间紧张时清理副本。</p>
+    <button class="btn outlined" data-action="offline">${icon('disc',17)}离线唱片库</button>
     <h2>快捷键</h2><p><kbd>/</kbd> 或 <kbd>Ctrl / ⌘ + K</kbd> 打开搜索。<kbd>Esc</kbd> 关闭弹窗。混音台的旋钮也能用方向键微调。</p>
     <a class="btn" href="#/">回到店里 ${icon('right')}</a>
   </article>`;

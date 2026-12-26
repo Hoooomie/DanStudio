@@ -1,0 +1,23 @@
+{
+  "name": "DanStudio · R&B 唱片店",
+  "short_name": "DanStudio",
+  "id": "./",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8eb",
+  "theme_color": "#fff8eb",
+  "categories": ["music", "entertainment"],
+  "description": "翻唱片、按时长选歌、记下每次听见的新细节。",
+  "icons": [
+    { "src": "./icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "按时长选歌", "url": "./#/mixtape" },
+    { "name": "我的唱片柜", "url": "./#/collection" },
+    { "name": "听音室", "url": "./#/room" }
+  ]
+}

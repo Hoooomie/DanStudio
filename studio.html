@@ -6,6 +6,8 @@
   <title>Daniel Caesar · 合成混音台 · DanStudio</title>
   <meta name="description" content="探索 Daniel Caesar 的唱片和制作线索，用合成声部试试混响、滤波与独奏。" />
   <meta name="theme-color" content="#fff8e9" />
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./css/fonts.css" />
   <link rel="stylesheet" href="./css/styles.css" />
@@ -100,7 +102,7 @@
       </div>
     </header>
 
-    <div class="studio-bridge">
+    <div class="studio-bridge" role="region" aria-label="当前曲目和调音设置">
       <div class="now-links" id="nowLinks"></div>
       <span role="status" id="studioStatus"></span>
       <div class="sound-tools">
@@ -140,7 +142,7 @@
     </section>
 
     <!-- Search & Filter Toolbar -->
-    <section class="filter-bar">
+    <section class="filter-bar" aria-label="搜索和筛选">
       <div class="search-box">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
@@ -157,18 +159,18 @@
       <div class="stats-readout meta-label" id="statsReadout">加载曲目…</div>
     </section>
 
-    <div id="studioMatches" hidden></div>
+    <div id="studioMatches" role="region" aria-label="搜索结果分类" hidden></div>
     <!-- Main Workspace: 3-Column DAW Layout (or Vault / Credits View) -->
     <main class="daw-workspace" id="dawWorkspace">
       <!-- View 1: DAW Studio Arrangement -->
       <section class="view-panel active" id="view-studio">
         <!-- Left Sidebar: Era / Release Selector & Ambient Card -->
-        <aside class="era-sidebar">
+        <div class="era-sidebar">
           <div class="era-list" id="eraList"></div>
           <div class="era-ambient-card" id="eraAmbientCard">
             <!-- Populated dynamically -->
           </div>
-        </aside>
+        </div>
 
         <!-- Center: Multi-Track Arrangement & Song Clips -->
         <section class="arrangement-pane">
@@ -183,9 +185,9 @@
         </section>
 
         <!-- Right: Channel Strip & Sample / Mixing Inspector -->
-        <aside class="inspector-pane" id="inspectorPane" tabindex="-1">
+        <div class="inspector-pane" id="inspectorPane" tabindex="-1">
           <!-- Populated dynamically when a track is selected -->
-        </aside>
+        </div>
       </section>
 
       <!-- View 2: Off-Album & SoundCloud / YouTube Vault -->

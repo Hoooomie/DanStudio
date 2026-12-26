@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { albums, artistList, routes, refs, songs, vault, singleTracks, nextRecords, search, inStudio, displayName,
   duration, tapeLink, readTape, pathOf } from '../js/catalog.js';
 import { ERAS } from '../js/data.js';
@@ -136,4 +136,73 @@ test('mix links restore levels and reject malformed or out-of-bounds inputs',()=
 test('source data contains no remote audio assets',()=>{
   const content=readFileSync(new URL('../js/releases.js',import.meta.url),'utf8');
   assert.doesNotMatch(content,/previewUrl|\.mp3|\.m4a|audio-ssl|streaming\.audio/i);
+});
+
+import { fillTape, durationOf, budgets, buildSession } from '../js/mixtape.js';
+import { moods } from '../js/catalog.js';
+test('generated playlists respect every time budget, mood, pin and skip constraint',()=>{
+  let seed=200;
+  const random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+  for(const minutes of budgets) for(const mood of ['',...Object.keys(moods)]) {
+    const tracks=fillTape({minutes,mood,shelf,random});
+    assert.ok(tracks.length>=1 && tracks.length<=40);
+    assert.equal(new Set(tracks).size,tracks.length);
+    assert.ok(tracks.every(s=>!mood||s.album.tags.includes(mood)));
+    const gap=minutes*60-durationOf(tracks);
+    assert.ok(gap>=0&&gap<=15,minutes+' min '+mood+' gap '+gap);
+  }
+  const pins=['freudian.10','neverenough.17'];
+  const next=fillTape({minutes:20,mood:'blue',pins,shelf,random});
+  assert.deepEqual(next.slice(0,2).map(t=>t.id),pins);
+  assert.ok(durationOf(next)<=1200);
+  assert.throws(()=>fillTape({minutes:10,pins,shelf,random}));
+  assert.throws(()=>fillTape({minutes:90,shelf,random}));
+  const prefs={...emptyShelf(),checked:['relay/freudian.1'],logs:[{ref:'blonde'}],later:['blonde','freudian.1']};
+  const filtered=fillTape({minutes:60,fresh:true,shelf:prefs,random});
+  assert.ok(filtered.every(t=>t.album.id!=='blonde'&&t.id!=='freudian.1'));
+  assert.deepEqual(buildSession(new URLSearchParams('from=freudian.10&minutes=10'),shelf).pins,['freudian.10']);
+});
+
+import { monthFor, searchLogs } from '../js/journal.js';
+test('diary handles leap days, multiple entries per day and unique monthly tracks',()=>{
+  const logs=[
+    {date:'2024-02-28',ref:'freudian',stars:4,body:'很适合散步'},
+    {date:'2024-02-29',ref:'freudian.9',stars:5,body:'日落'},
+    {date:'2024-02-29',ref:'freudian.9',stars:0,body:'黄昏'},
+    {date:'2023-12-26',ref:'v-japanese-denim',stars:3,body:'冬天'},
+  ];
+  const feb=monthFor(logs,'2024-02','2024-02-29');
+  assert.equal(feb.count,29);assert.equal(feb.pad,3);
+  assert.equal(feb.dates.get('2024-02-29').length,2);
+  assert.deepEqual(feb.tracks,['freudian.9']);
+  assert.equal(searchLogs(logs,'Charlotte').length,2);
+  assert.equal(searchLogs(logs,'日落').length,1);
+  assert.equal(searchLogs(logs,'2023-12').length,1);
+  assert.equal(monthFor(logs,'2024-01','2024-01-01').day,'');
+});
+
+test('diary dates and star ratings are not accidental substrings of other dates or text',()=>{
+  const entries=[
+    {date:'2024-02-12',ref:'freudian.1',body:'',stars:5},
+    {date:'2024-12-02',ref:'freudian.1',body:'12',stars:4},
+    {date:'2025-02-15',ref:'freudian.1',body:'5 星',stars:1},
+  ];
+  for(const q of ['2024-02','2024-02-12','5 星','5星'])assert.deepEqual(searchLogs(entries,q),entries.slice(0,1));
+});
+
+test('offline copy contains exactly the public UI, metadata, art and typefaces',()=>{
+  const root=new URL('../',import.meta.url);
+  const script=readFileSync(new URL('sw.js',root),'utf8');
+  const list=script.match(/const files = \[([\s\S]*?)\];/)[1];
+  const files=[...list.matchAll(/'([^']+)'/g)].map(m=>m[1]);
+  const expected=['index.html','studio.html','manifest.webmanifest','favicon.svg','icon-192.png','icon-512.png','vendor/qrcode.js'];
+  for(const [dir,ext] of [['js/','.js'],['css/','.css'],['fonts/','.ttf'],['covers/','.jpg']]) {
+    for(const path of readdirSync(new URL(dir,root))) if(path.endsWith(ext)) expected.push(dir+path);
+  }
+  assert.deepEqual(files.sort(),expected.sort());
+  for(const file of files) assert.ok(existsSync(new URL(file,root)),file);
+  const manifest=JSON.parse(readFileSync(new URL('manifest.webmanifest',root),'utf8'));
+  assert.equal(manifest.scope,'./');
+  assert.equal(manifest.start_url,'./');
+  for(const i of manifest.icons)assert.ok(files.includes(i.src.substring(2)));
 });

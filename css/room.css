@@ -156,3 +156,22 @@
   .timer small { font-size: 12px; }
   .timer select { font-size: 13px; padding-inline: 6px; }
 }
+
+.queue li button.bind-file { flex: none; font-size:14px; line-height:1.4; color:var(--brick); font-weight:700; }
+.queue strong small { margin-top:4px; font-weight:400; }
+.paired-info,.local-songs:not(:empty) { display:flex; gap:4px 20px; align-items:center; flex-wrap:wrap; margin-top:15px; }
+.paired-info { margin-top:6px; font-size:15px; color:#fed39b; }
+.paired-info button,.paired-info a { min-height:38px; display:inline-flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
+.paired-info button { font-weight:700; }
+.local-songs .text-link { color:var(--brick); font-size:14px; }
+.local-songs small,.local-songs .underlink { font-size:13px; }
+.play-bar .sleeve { width:44px; border-radius:5px; }
+#pairResults:not(:last-of-type) { max-height:38svh; }
+@media(max-width:660px) {
+  .local-songs:not(:empty) { gap:2px 12px; margin-top:10px; }
+  .queue li { gap:6px; }
+  .queue li button { gap:6px; }
+  .queue li button.bind-file { font-size:13px; }
+  .queue strong { font-size:15px; }
+  .play-bar .sleeve { width:32px; }
+}

@@ -1,14 +1,28 @@
-import { duration } from './catalog.js';
-import { icon, iconBtn, esc, two } from './ui.js';
+import { duration, refs, displayName, pathOf } from './catalog.js';
+import { icon, iconBtn, esc, two, image } from './ui.js';
 import { tone, presets, bands, scenes, levels, startEngine, stopBed, startBed, measure } from './sound.js';
 
 const $=s=>document.querySelector(s);
 const audio=$('#localAudio'), files=$('#audioInput'), player=$('#player');
 const queue=[];
+const bindings=new WeakMap();
+let targetId='',sequence=null;
 let index=-1, url='', request=0, peaks=null, status='', start=null, end=null, rate=1;
 let frame=0, interval=null, sleepAt=0, sleepCheck=null;
 let notify=()=>{}, analyser=null, canProcess=true;
 const file=()=>queue[index];
+export const fileFor=i=>queue[i];
+export const pairedSong=i=>refs.get(bindings.get(queue[i]));
+const localIndex=id=>queue.findIndex(f=>bindings.get(f)===id);
+const order=()=>sequence||queue;
+const position=()=>order().indexOf(file());
+const playable=ids=>ids.map(id=>queue[localIndex(id)]).filter(Boolean);
+const stepTrack=(delta,cycle=false)=>{
+  const files=order();
+  const pos=position()+delta;
+  const track=files[cycle?(pos+files.length)%files.length:pos];
+  return queue.indexOf(track);
+};
 const length=()=>Number.isFinite(audio.duration)?audio.duration:0;
 const looped=()=>start!==null && end!==null;
 const bedName=()=>scenes.find(([id])=>id===tone.ambience)?.[1] || '';
@@ -35,10 +49,12 @@ function panel() {
     <p>把音频拖到这里，或从设备选择。<br>可以变速、调音色、循环一小段。</p>
     <button class="btn" data-action="chooseAudio">${icon('plus',17)}选择本机音频</button></div>
     </div>`;
+  const matched=pairedSong(index);
   return `<div class="now-playing">
-    <div class="deck-top"><span>${icon('tape',21)} 本机音频　${two(index+1)} / ${two(queue.length)}</span>
+    <div class="deck-top"><span>${icon('tape',21)} ${sequence?'歌单顺序':'本机音频'}　${two(position()+1)} / ${two(order().length)}</span>
       <span id="fileStatus" role="status">${esc(status)}</span></div>
-    <h2>${esc(nameOf(current))}</h2>
+    <h2>${esc(matched?.name||nameOf(current))}</h2>
+    ${matched?`<div class="paired-info"><a href="${pathOf(matched)}">${esc(matched.artist.name)} · ${esc(matched.album.name)} →</a><button data-action="log" data-id="${matched.id}">${icon('edit',15)} 写听记</button></div>`:''}
     <div class="waveform"><canvas id="waveform" aria-hidden="true"></canvas>
       <i class="loop-band" id="segment" hidden></i>
       <i id="needle"></i>
@@ -48,9 +64,9 @@ function panel() {
     <div class="transport">
       <div class="speed"><select aria-label="播放速度" id="speed">${[.5,.75,.9,1,1.1,1.25,1.5,2].map(speed=>`<option value="${speed}" ${rate===speed?'selected':''}>${speed}×</option>`).join('')}</select></div>
       <div class="transport-buttons">
-        ${iconBtn('previousAudio','','上一首','prev',queue.length<2?'disabled':'')}
+        ${iconBtn('previousAudio','','上一首','prev',order().length<2?'disabled':'')}
         ${iconBtn('playLocal','',audio.paused?'播放本机音频':'暂停本机音频',audio.paused?'play':'pause','','icon-btn big-play')}
-        ${iconBtn('nextAudio','','下一首','next',queue.length<2?'disabled':'')}
+        ${iconBtn('nextAudio','','下一首','next',order().length<2?'disabled':'')}
       </div>
       <button class="loop-button" data-action="repeatLocal" aria-pressed="${audio.loop}">${icon('loop',16)}单曲</button>
     </div></div>`;
@@ -68,7 +84,8 @@ function queueRows() {
   return queue.map((f,i)=>`<li>
     <button data-action="queueTrack" data-id="${i}" ${i===index?'aria-current="true"':''}>
     <span>${i===index?icon('wave',19):two(i+1)}</span>
-    <strong>${esc(f.name)}</strong><small>${(f.size/1048576).toFixed(1)} MB</small></button>
+    <strong>${esc(f.name)}${pairedSong(i)?`<small>${esc(displayName(pairedSong(i))+' · '+pairedSong(i).artist.name)}</small>`:''}</strong></button>
+    <button class="bind-file" data-action="lookupLocal" data-id="${i}">${pairedSong(i)?'已关联':'关联曲目'}</button>
     ${iconBtn('dropTrack',i,'移除 '+f.name,'close')}</li>`).join('');
 }
 const volumeRow=()=>`<div class="volume-line">
@@ -103,7 +120,8 @@ export function roomPage() {
           <div class="section-head"><h2>播放队列</h2><div class="actions">
             <button data-action="chooseAudio" class="text-link">${icon('plus',16)}添加</button>
             <button data-action="clearAudio" class="underlink">清空</button></div></div>
-          <ol class="queue" id="queue">${queueRows()}</ol>
+          <p class="fine">关联曲目后，可以从歌曲页或歌单播放本机文件。关联只在本标签页保留。</p>
+          <div id="queueMode"></div><ol class="queue" id="queue">${queueRows()}</ol>
         </section>
       </div>
       <div>
@@ -186,7 +204,10 @@ function updateControls() {
     btn.innerHTML=icon(playing?'pause':'play',21);
   }
   if($('#fileStatus')) $('#fileStatus').textContent=status;
-  if($('#queue')) $('#queue').innerHTML=queueRows();
+  if($('#queue')) {
+    $('#queue').innerHTML=queueRows();
+    $('#queueMode').innerHTML=sequence?'<p class="fine">仅播放已关联的曲目。<button class="underlink" data-action="queueAll">恢复完整队列</button></p>':'';
+  }
   if($('#scenes')) $('#scenes').innerHTML=bedButtons();
   if($('#ab')) $('#ab').hidden=!file();
   if($('#eq')) $('#eq').hidden=!file()||!canProcess;
@@ -199,21 +220,23 @@ function updateControls() {
   updateDock();
 }
 function updateDock() {
+  updateLocalButtons();
   const hide=!!$('#listening')||!hasLocalQueue();
   document.body.classList.toggle('docked',!hide);
   player.hidden=hide;
   if(hide) {player.replaceChildren();return;}
   const playing=file()&&!audio.paused;
-  const title=file()?nameOf(file()):bedName();
+  const selected=pairedSong(index);
+  const title=file()?(selected?.name||nameOf(file())):bedName();
   const pieces=[file()?(playing?'播放中':'已暂停'):'',file()?bedName():'背景声',[start,end].every(t=>t!==null)?'A–B':''].filter(Boolean).join(' · ');
   player.innerHTML=`<div class="wrap play-bar">
     <a href="#/room" aria-label="回到听音室，${esc(title)}">
-      <img src="./favicon.svg" width="44" height="44" alt=""><span><strong>${esc(title)}</strong><small>${esc(pieces)} · 听音室</small></span>
+      ${selected?image(selected.album):'<img src="./favicon.svg" width="44" height="44" alt="">'}<span><strong>${esc(title)}</strong><small>${esc(pieces)} · 听音室</small></span>
     </a>
     <div class="dock-controls">
-    ${queue.length>1?iconBtn('previousAudio','','上一首','prev'):''}
+    ${order().length>1?iconBtn('previousAudio','','上一首','prev'):''}
     ${file()?iconBtn('playLocal','',playing?'暂停本机音频':'播放本机音频',playing?'pause':'play','','icon-btn big-play'):''}
-    ${queue.length>1?iconBtn('nextAudio','','下一首','next'):''}
+    ${order().length>1?iconBtn('nextAudio','','下一首','next'):''}
     ${tone.ambience?iconBtn('scene',tone.ambience,'关闭'+bedName(),file()?'wave':'pause'):''}
     ${iconBtn('muteLocal','',tone.muted?'取消静音':'静音',tone.muted?'mute':'volume')}
     </div></div>`;
@@ -277,8 +300,9 @@ function enqueue(list) {
   const empty=!queue.length;
   const added=accepted.slice(0,Math.max(0,200-queue.length));
   queue.push(...added);
+  sequence=null;
   if(empty)choose(0,false);
-  else updateControls();
+  else refreshDeck();
   if(added.length<list.length) notify('已加入 '+added.length+' 首。忽略了非音频或超出 200 首的部分。');
   else if(empty) notify('已读取 '+added.length+' 首，点击播放开始听。');
   else notify('队列已添加 '+added.length+' 首');
@@ -317,7 +341,7 @@ audio.addEventListener('pause',()=>{
 audio.addEventListener('timeupdate',()=>{loopTick();currentTime();});
 audio.addEventListener('ended',()=>{
   if(looped()){audio.currentTime=start;play();return;}
-  if(index>=0&&index+1<queue.length) choose(index+1,true);
+  if(index>=0&&stepTrack(1)>=0) choose(stepTrack(1),true);
   else updateControls();
 });
 function volumeUI() {
@@ -421,10 +445,26 @@ export function soundAction(button,message,confirm) {
   const keyboard=button.matches(':focus-visible');
   switch(action) {
     case 'chooseAudio':files.click();break;
+    case 'selectLocal':targetId=id;$('#pairInput').click();break;
+    case 'playBound':{
+      const assigned=localIndex(id);
+      if(assigned===index){if(audio.paused)play();else audio.pause();}
+      else if(assigned>=0){sequence=null;choose(assigned,true);}
+      break;
+    }
+    case 'playSequence':{
+      const selected=playable(button.closest('[data-local-songs]').dataset.localSongs.split(','));
+      if(selected.length) {
+        const same=sequence?.length===selected.length&&sequence.every((f,i)=>f===selected[i]);
+        if(same){if(audio.paused)play();else audio.pause();}
+        else {sequence=selected;audio.loop=false;choose(queue.indexOf(selected[0]),true);}
+      }
+      break;
+    }
     case 'playLocal':if(audio.paused)play();else audio.pause();break;
     case 'muteLocal':tone.muted=!tone.muted;volumeUI();break;
     case 'previousAudio':case 'nextAudio':
-      if(queue.length>1)choose((index+queue.length+(action==='previousAudio'?-1:1))%queue.length,!audio.paused);
+      if(order().length>1)choose(stepTrack(action==='previousAudio'?-1:1,true),!audio.paused);
       break;
     case 'repeatLocal':
       audio.loop=!audio.loop;
@@ -446,12 +486,15 @@ export function soundAction(button,message,confirm) {
       else tone.dry=!tone.dry;
       levels();
       $('#eq').innerHTML=equalizer();break;
+    case 'queueAll':sequence=null;refreshDeck();break;
     case 'queueTrack':
+      if(sequence){sequence=null;refreshDeck();}
       if(n===index) {if(audio.paused)play();else audio.pause();}
       else if(queue[n]) choose(n,true);
       break;
     case 'dropTrack':{
       const wasPlaying=!audio.paused;
+      sequence=null;
       queue.splice(n,1);
       if(index===n)choose(Math.min(queue.length-1,n),wasPlaying);
       else {if(n<index)index--;refreshDeck();}
@@ -459,7 +502,7 @@ export function soundAction(button,message,confirm) {
     }
     case 'clearAudio':
       confirm('清空播放队列？','本机原文件会保留。清空后需要重新选择音频。','清空',()=>{
-        queue.length=0;choose(-1,false);audio.loop=false;
+        sequence=null;queue.length=0;choose(-1,false);audio.loop=false;
         notify('已清空播放队列');
       });
       break;
@@ -477,3 +520,67 @@ export function soundAction(button,message,confirm) {
     target?.focus({preventScroll:true});
   }
 }
+
+export function pauseForExternal() {
+  const hadFiles=queue.length>0;
+  audio.pause();
+  stopBed();
+  updateControls();
+  return hadFiles;
+}
+
+export function pairSong(i,id) {
+  const f=queue[i];
+  if(!f)throw new Error('文件已移出队列。');
+  sequence=null;
+  if(!id)bindings.delete(f);
+  else {
+    const song=refs.get(id);
+    if(!song?.album)throw new Error('未找到这首歌。');
+    const other=localIndex(id);
+    if(other>=0&&other!==i)throw new Error('这首歌已关联其他文件。请先取消之前的关联。');
+    bindings.set(f,id);
+  }
+  refreshDeck();
+}
+function updateLocalButtons() {
+  document.querySelectorAll('[data-local-songs]').forEach(slot=>{
+    const keys=slot.dataset.localSongs.split(',').filter(Boolean);
+    const tracks=playable(keys);
+    let content='';
+    if (slot.hasAttribute('data-one')) {
+      const id=keys[0];
+      if(!tracks.length) {
+        content=`<button data-action="selectLocal" data-id="${id}" class="text-link">${icon('phones',17)}用本机文件听这首</button><small>仅本次访问有效</small>`;
+      } else {
+        const active=tracks[0]===file()&&!audio.paused;
+        content=`<button data-action="playBound" data-id="${id}" class="text-link">${icon(active?'pause':'play',16)}${active?'暂停本机音频':'播放本机音频'}</button>
+          <button data-action="selectLocal" data-id="${id}" class="underlink">更换文件</button>
+          <a href="#/room" class="text-link">听音室 ${icon('right',16)}</a>`;
+      }
+    } else if (tracks.length) {
+      const active=!audio.paused&&sequence?.length===tracks.length&&sequence.every((f,i)=>f===tracks[i]);
+      content=`<button class="text-link" data-action="playSequence">${icon(active?'pause':'play',17)}${active?'暂停本机歌单':'按顺序播放已关联的 '+tracks.length+' 首'}</button>
+        <a class="underlink" href="#/room">去听音室管理</a>`;
+    }
+    if(content!==slot.innerHTML)slot.innerHTML=content;
+  });
+}
+$('#pairInput').addEventListener('change',()=>{
+  const input=$('#pairInput');
+  const picked=input.files[0];
+  input.value='';
+  if(!picked||!refs.get(targetId)?.album)return;
+  if(!picked.size||!(picked.type.startsWith('audio/')||/\.(mp3|wav|ogg|flac|m4a|aac|webm|aiff?|opus)$/i.test(picked.name))) {
+    notify('请选择浏览器支持的音频文件。');return;
+  }
+  sequence=null;
+  const previous=localIndex(targetId);
+  if(previous<0&&queue.length>=200){notify('队列已有 200 首，请先在听音室移除一些文件。');return;}
+  const i=previous<0?queue.length:previous;
+  queue[i]=picked;
+  bindings.set(picked,targetId);
+  audio.loop=false;
+  choose(i,true);
+  notify('仅在当前标签页关联《'+refs.get(targetId).name+'》');
+});
