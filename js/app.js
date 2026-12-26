@@ -71,8 +71,8 @@ function initAudioAndKnobs() {
     els.playBtn.classList.toggle('playing', playing);
     els.audioLed.classList.toggle('active', playing);
     els.playIcon.textContent = playing ? '❚❚' : '▶';
-    els.playLabel.textContent = playing ? 'PAUSE AMBIENT' : 'PLAY AMBIENT';
-    els.monitorModeChip.textContent = playing ? 'AMBIENT PAD: LIVE' : 'AMBIENT PAD: STANDBY';
+    els.playLabel.textContent = playing ? 'Pause Ambient' : 'Play Ambient';
+    els.monitorModeChip.textContent = playing ? 'Live' : 'Standby';
   });
 
   document.querySelectorAll('.knob-unit').forEach((unit) => {
@@ -91,6 +91,7 @@ function initAudioAndKnobs() {
       const ratio = (value - min) / (max - min);
       const deg = -135 + ratio * 270;
       indicator.style.transform = `rotate(${deg}deg)`;
+      dial.style.setProperty('--sweep', `${ratio * 270}deg`);
       valueEl.textContent = `${value}${unitLabel}`;
       dial.setAttribute('aria-valuenow', String(value));
       engine.setParam(param, value);
@@ -153,6 +154,9 @@ function initTimeline() {
     { id: 'vault', year: '2013–25', name: 'Off-Album Vault', isVault: true }
   ];
 
+  els.timelineTrack.style.setProperty('--node-count', timelineItems.length);
+  const scroller = els.timelineTrack.parentElement;
+  new ResizeObserver(() => centerActiveEra()).observe(scroller);
   els.timelineNodes.innerHTML = timelineItems
     .map(
       (item, idx) => `
@@ -170,8 +174,6 @@ function initTimeline() {
       const id = btn.dataset.id;
       if (id === 'vault') {
         switchView('vault');
-        document.body.setAttribute('data-era', 'vault');
-        updateTimelineScrubber(timelineItems.length - 1, timelineItems.length);
       } else {
         switchView('studio');
         selectEra(id);
@@ -184,12 +186,12 @@ function initTimeline() {
   const scrubToClientX = (clientX) => {
     const rect = els.timelineTrack.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const idx = Math.round(ratio * (timelineItems.length - 1));
+    // Each release sits at the center of an equal-width column.
+    const idx = Math.min(Math.floor(ratio * timelineItems.length), timelineItems.length - 1);
     const target = timelineItems[idx];
+    if (els.timelineNodes.children[idx].classList.contains('active') && state.activeView !== 'credits') return;
     if (target.isVault) {
       switchView('vault');
-      document.body.setAttribute('data-era', 'vault');
-      updateTimelineScrubber(idx, timelineItems.length);
     } else {
       switchView('studio');
       selectEra(target.id);
@@ -205,7 +207,7 @@ function initTimeline() {
   els.timelineTrack.addEventListener('pointermove', (e) => {
     if (scrubbing) scrubToClientX(e.clientX);
   });
-  els.timelineTrack.addEventListener('pointerup', () => {
+  els.timelineTrack.addEventListener('lostpointercapture', () => {
     scrubbing = false;
   });
 }
@@ -217,7 +219,16 @@ function updateTimelineScrubber(activeIdx, totalCount) {
 
   els.timelineNodes.querySelectorAll('.timeline-node').forEach((node, idx) => {
     node.classList.toggle('active', idx === activeIdx);
+    node.setAttribute('aria-pressed', String(idx === activeIdx));
   });
+  centerActiveEra();
+}
+
+function centerActiveEra() {
+  const scroller = els.timelineTrack.parentElement;
+  const node = els.timelineNodes.querySelector('.active');
+  if (!node || scroller.scrollWidth <= scroller.clientWidth) return;
+  scroller.scrollLeft = node.offsetLeft + (node.offsetWidth - scroller.clientWidth) / 2;
 }
 
 // ============================================================================
@@ -245,7 +256,6 @@ function initTabsAndFilters() {
 
       if (mode === 'unreleased') {
         switchView('vault');
-        document.body.setAttribute('data-era', 'vault');
       } else {
         if (state.activeView === 'vault') switchView('studio');
         renderTracks();
@@ -256,6 +266,10 @@ function initTabsAndFilters() {
 
 function switchView(viewName) {
   state.activeView = viewName;
+  const isVault = viewName === 'vault';
+  document.body.dataset.era = isVault ? 'vault' : state.activeEraId;
+  const eraIdx = isVault ? ERAS.length : ERAS.findIndex((era) => era.id === state.activeEraId);
+  updateTimelineScrubber(eraIdx, ERAS.length + 1);
   els.viewTabs.forEach((t) => {
     const isActive = t.dataset.view === viewName;
     t.classList.toggle('active', isActive);
@@ -274,10 +288,10 @@ function selectEra(eraId) {
   const eraIdx = ERAS.findIndex((e) => e.id === eraId);
   const era = ERAS[eraIdx] || ERAS[0];
 
-  // Shift Dreamcore ambient environment
+  // Shift the background glow and monitor to the selected release.
   document.body.setAttribute('data-era', era.id);
   engine.setChord(era.chordFreqs);
-  els.monitorChordReadout.textContent = `KEY: ${era.keySignature} // ${era.bpm} BPM`;
+  els.monitorChordReadout.textContent = `${era.keySignature} · ${era.bpm} BPM`;
 
   // Update timeline scrubber (+1 for vault node)
   updateTimelineScrubber(eraIdx, ERAS.length + 1);
@@ -296,12 +310,13 @@ function selectEra(eraId) {
 function renderEraSidebar(activeEra) {
   els.eraList.innerHTML = ERAS.map(
     (era) => `
-    <button class="era-item ${era.id === activeEra.id ? 'active' : ''}" data-era-id="${era.id}" type="button">
-      <div>
+    <button class="era-item ${era.id === activeEra.id ? 'active' : ''}" data-era-id="${era.id}" type="button" title="${era.type}">
+      <svg class="sleeve" viewBox="0 0 100 100" aria-hidden="true"><use href="./sleeves.svg#${era.id}"/></svg>
+      <span>
         <span class="era-item-title">${era.title}</span>
-        <span class="era-item-sub">${era.year} · ${era.type}</span>
-      </div>
-      <span class="era-item-count">${era.tracks.length} TRK</span>
+        <span class="era-item-sub">${era.year} · ${era.type.includes('Studio Album') ? 'Studio Album' : 'EP'}</span>
+      </span>
+      <span class="era-item-count">${era.tracks.length} 首</span>
     </button>
   `
   ).join('');
@@ -311,10 +326,11 @@ function renderEraSidebar(activeEra) {
   });
 
   els.eraAmbientCard.innerHTML = `
-    <div class="era-cover-art" style="background: ${activeEra.gradient};">
+    <div class="era-cover-art">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="./sleeves.svg#${activeEra.id}"/></svg>
       <div class="era-cover-meta">
-        <span class="mono-label">${activeEra.releaseDate} · ${activeEra.label}</span>
         <h3>${activeEra.title}</h3>
+        <span>${activeEra.releaseDate} · ${activeEra.label}</span>
       </div>
     </div>
     <p class="era-story">${activeEra.story}</p>
@@ -382,9 +398,9 @@ function renderTracks() {
 
   if (!items.length) {
     els.tracksContainer.innerHTML = `
-      <div style="padding: 36px 20px; text-align: center; color: var(--text-muted);">
-        <p class="mono-label">NO MATCHING TRACKS IN THIS VIEW</p>
-        <p style="margin-top: 6px; font-size: 13px;">尝试清空搜索关键词，或切换至「外网未收录 & 采样库」查看独立单曲与 Demo。</p>
+      <div style="padding: 36px 20px; text-align: center; color: var(--muted);">
+        <p class="meta-label">NO MATCHING TRACKS IN THIS VIEW</p>
+        <p>清空搜索关键词，或切换至「未收录与采样」查看独立单曲与 Demo。</p>
       </div>
     `;
     return;
@@ -395,27 +411,27 @@ function renderTracks() {
       const isSelected = key === state.selectedTrackKey;
       const featText = track.feats.length ? `feat. ${track.feats.join(', ')}` : '';
       return `
-        <div class="track-lane ${isSelected ? 'selected' : ''}" data-track-key="${key}">
-          <div class="track-index">
+        <button class="track-lane ${isSelected ? 'selected' : ''}" type="button" aria-pressed="${isSelected}" data-track-key="${key}">
+          <span class="track-index">
             <span class="track-num">${track.num}</span>
             <span class="track-bpm">${track.bpm}</span>
-          </div>
-          <div class="track-main">
-            <div class="track-title-row">
+          </span>
+          <span class="track-main">
+            <span class="track-title-row">
               <span class="track-name">${track.title}</span>
               ${state.searchQuery ? `<span class="badge badge-era">${era.title} (${era.year})</span>` : ''}
               ${featText ? `<span class="badge badge-feat">${featText}</span>` : ''}
-              ${track.hasSample ? `<span class="badge badge-sample">SAMPLE / FLIP</span>` : ''}
-              ${track.hasChoir ? `<span class="badge badge-choir">CHOIR</span>` : ''}
-            </div>
-            <div class="track-sub-meta">
-              制作: ${track.producers.join(', ')} · 词曲: ${track.writers.slice(0, 3).join(', ')}${track.writers.length > 3 ? '…' : ''}
-            </div>
-          </div>
-          <div class="waveform-strip" aria-hidden="true">
+              ${track.hasSample ? `<span class="badge badge-sample">Sample</span>` : ''}
+              ${track.hasChoir ? `<span class="badge badge-choir">Choir</span>` : ''}
+            </span>
+            <span class="track-sub-meta">
+              制作 · ${track.producers.join(', ')}
+            </span>
+          </span>
+          <span class="waveform-strip" aria-hidden="true">
             ${deterministicWaveform(track.title + era.id)}
-          </div>
-        </div>
+          </span>
+        </button>
       `;
     })
     .join('');
@@ -425,14 +441,15 @@ function renderTracks() {
       state.selectedTrackKey = lane.dataset.trackKey;
       const [eraId] = state.selectedTrackKey.split('::');
       if (eraId !== state.activeEraId) {
-        const era = ERAS.find((e) => e.id === eraId);
-        if (era) {
-          document.body.setAttribute('data-era', era.id);
-          engine.setChord(era.chordFreqs);
-        }
+        selectEra(eraId);
+      } else {
+        els.tracksContainer.querySelectorAll('.track-lane').forEach((item) => {
+          item.classList.toggle('selected', item === lane);
+          item.setAttribute('aria-pressed', String(item === lane));
+        });
+        renderInspector();
       }
-      renderTracks();
-      renderInspector();
+      els.inspectorPane.scrollTop = 0;
     });
   });
 }
@@ -458,24 +475,24 @@ function renderInspector() {
 
   els.inspectorPane.innerHTML = `
     <div class="inspector-header">
-      <span class="mono-label">CHANNEL STRIP // ${era.title.toUpperCase()} (${era.year}) · TRK ${track.num}</span>
+      <span class="meta-label">${era.title} (${era.year}) · Track ${track.num}</span>
       <h2 class="inspector-title">${track.title}</h2>
       <div class="track-title-row">
-        <span class="mono-chip">${track.key}</span>
-        <span class="mono-chip">${track.bpm} BPM</span>
-        <span class="mono-chip">${track.duration}</span>
+        <span class="meta-chip">${track.key}</span>
+        <span class="meta-chip">${track.bpm} BPM</span>
+        <span class="meta-chip">${track.duration}</span>
         ${track.feats.length ? `<span class="badge badge-feat">feat. ${track.feats.join(', ')}</span>` : ''}
       </div>
     </div>
 
     <div class="inspector-section">
       <div class="section-label">
-        <span>SONGWRITING &amp; PRODUCTION CREDITS</span>
+          <span>Credits</span>
         <span>词曲与制作</span>
       </div>
       <div class="credit-card">
-        <div><strong>词曲作者 (Writers):</strong> ${track.writers.join(' · ')}</div>
-        <div style="margin-top: 5px;"><strong>制作人 (Producers):</strong> ${track.producers.join(' · ')}</div>
+        <div><strong>词曲作者</strong> ${track.writers.join(' · ')}</div>
+        <div><strong>制作人</strong> ${track.producers.join(' · ')}</div>
       </div>
     </div>
 
@@ -484,7 +501,7 @@ function renderInspector() {
         ? `
       <div class="inspector-section">
         <div class="section-label">
-          <span>SAMPLE &amp; INTERPOLATION LINEAGE</span>
+          <span>Samples</span>
           <span>人声 / 器乐采样溯源</span>
         </div>
         <div class="sample-box">${track.sampleInfo}</div>
@@ -495,7 +512,7 @@ function renderInspector() {
 
     <div class="inspector-section">
       <div class="section-label">
-        <span>STEMS &amp; MIXING CONSOLE</span>
+        <span>Mixer</span>
         <span>分轨混声与乐器拆解</span>
       </div>
       <div class="mixer-channels">
@@ -599,7 +616,7 @@ function renderVault() {
           <p class="vault-body">${item.desc}</p>
           <div class="credit-card">
             <div><strong>制作/来源:</strong> ${item.producers.join(', ')}</div>
-            <div style="margin-top:4px;"><strong>乐器与混声:</strong> ${item.instruments}</div>
+            <div><strong>乐器与混声:</strong> ${item.instruments}</div>
           </div>
           <div class="sample-box">${item.sampleNote}</div>
         </article>
@@ -622,7 +639,7 @@ function renderCredits() {
     .map(
       (c) => `
       <article class="credit-node-card">
-        <span class="mono-label">${c.eras}</span>
+        <span class="meta-label">${c.eras}</span>
         <h3>${c.name}</h3>
         <div class="vault-meta-line">${c.role}</div>
         <p class="vault-body">${c.detail}</p>
@@ -634,7 +651,7 @@ function renderCredits() {
 
 function updateStats() {
   const totalAlbumTracks = ERAS.reduce((acc, e) => acc + e.tracks.length, 0);
-  els.statsReadout.textContent = `${ERAS.length} ERAS · ${totalAlbumTracks} ALBUM TRACKS · ${VAULT_ITEMS.length} OFF-ALBUM / SOUNDCLOUD`;
+  els.statsReadout.textContent = `${ERAS.length} 个时期 · ${totalAlbumTracks} 首专辑曲目 · ${VAULT_ITEMS.length} 首未收录`;
 }
 
 init();

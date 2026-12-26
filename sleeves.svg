@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Small, original sleeve illustrations, in release order. -->
+  <symbol id="birds" viewBox="0 0 100 100">
+    <path fill="#e3d8aa" d="M0 0h100v100H0z"/>
+    <circle fill="#df844b" cx="65" cy="43" r="28"/>
+    <path fill="#6a7047" d="M0 16q28 22 26 47L6 31q12 25 9 47l27-52q4 24-10 51l32-17-27 40H0z"/>
+    <path fill="#414a35" d="M0 61q20 7 25 32Q48 69 100 57v43H0z"/>
+    <path fill="#452818" d="M34 36q15-4 25 2 2-10 27-14-24 10-25 24-5-9-27-12Z"/>
+  </symbol>
+  <symbol id="praise" viewBox="0 0 100 100">
+    <path fill="#803929" d="M0 0h100v100H0z"/>
+    <path fill="#d7794d" d="M14 100V46A36 36 0 0 1 86 46v54"/>
+    <path fill="#ffdf93" d="M24 100V46A26 26 0 0 1 76 46v54"/>
+    <circle cx="50" cy="44" r="17" fill="#fff5ca"/>
+    <path fill="#552a22" d="M0 100V76h15V66h22V56h26v10h22v10h15v24"/>
+  </symbol>
+  <symbol id="pilgrim" viewBox="0 0 100 100">
+    <path fill="#a6b9af" d="M0 0h100v100H0z"/>
+    <circle fill="#ffedc4" cx="35" cy="31" r="19"/>
+    <path fill="#637a73" d="M0 58 39 35l20 15 41-30v80H0z"/>
+    <path fill="#ddb57d" d="M0 47q50 18 100 6v47H0z"/>
+    <path fill="#7a492f" d="M0 63q42 10 100-2v39H0z"/>
+    <path fill="#ffdfa0" d="M62 56Q11 64 56 72t-44 28h35q61-20 15-30-42-4 0-14"/>
+  </symbol>
+  <symbol id="freudian" viewBox="0 0 100 100">
+    <path fill="#f8c072" d="M0 0h100v100H0z"/>
+    <circle fill="#fff6ce" cx="53" cy="38" r="26"/>
+    <path fill="#e08642" d="M0 60Q34 31 68 52t32-7v55H0z"/>
+    <path fill="#b7582d" d="M0 50q28 28 61 2t39-14v62H0z"/>
+    <path fill="#763820" d="M0 48q42 13 60 24t40-4v32H0z"/>
+    <path fill="#482a21" d="M0 92q40-3 100-36v44H0z"/>
+  </symbol>
+  <symbol id="casestudy" viewBox="0 0 100 100">
+    <path fill="#503632" d="M0 0h100v100H0z"/>
+    <circle cx="50" cy="50" r="36" fill="#d98969"/>
+    <path fill="#fce9c0" d="M50 14a36 36 0 0 0 0 72 36 36 0 0 1 0-72M49 14a36 36 0 0 1 0 72z"/>
+    <g fill="none" stroke="#f5be78" stroke-width="2" transform="rotate(-31 50 50)">
+      <ellipse cx="50" cy="50" rx="57" ry="17"/>
+      <ellipse cx="50" cy="50" rx="57" ry="12"/>
+    </g>
+  </symbol>
+  <symbol id="neverenough" viewBox="0 0 100 100">
+    <path fill="#f7aa5c" d="M0 0h100v100H0z"/>
+    <circle fill="#fff3bd" cx="50" cy="50" r="37"/>
+    <path fill="#ce582b" d="M0 100V20q21 24 26 60Q37 43 26 10q18 17 21 50l18-35-6 42Q72 36 97 20L78 61l22-12v51"/>
+    <path fill="#652c19" d="M0 100V39l18 38 3-26 18 38 16-37v30l31-27-15 28 29-15v32"/>
+  </symbol>
+  <symbol id="spergy" viewBox="0 0 100 100">
+    <path fill="#f3dfac" d="M0 0h100v100H0z"/>
+    <circle cx="42" cy="43" r="32" fill="#e1a447"/>
+    <path fill="#998945" d="M0 58Q63 61 100 30v70H0z"/>
+    <path fill="#576538" d="M0 41q31 38 100 30v29H0z"/>
+    <path fill="#313d27" d="M0 97q44-25 100-14v17H0zM66 81l2-49 4 49"/>
+    <ellipse fill="#313d27" cx="69" cy="34" rx="10" ry="29"/>
+  </symbol>
+</svg>

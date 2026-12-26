@@ -15,7 +15,6 @@ export const ERAS = [
     keySignature: 'Em7',
     bpm: 68,
     chordFreqs: [164.81, 196.0, 246.94, 293.66, 369.99],
-    gradient: 'linear-gradient(135deg, rgba(102, 148, 158, 0.55), rgba(54, 68, 98, 0.72))',
     sonicTags: ['Lo-Fi Acoustic', 'Bedroom Folk-Soul', 'IXXI Roots', 'Raw Vocal'],
     story:
       '多伦多独立音乐团体 IXXI 时期的起点。18岁的 Ashton Simmonds 用极简的原声吉他、粗糙的卧室录音与未经修饰的假声，奠定了日后福音灵魂乐的情感底色。',
@@ -86,7 +85,6 @@ export const ERAS = [
     keySignature: 'Dm9',
     bpm: 74,
     chordFreqs: [146.83, 174.61, 220.0, 261.63, 329.63],
-    gradient: 'linear-gradient(135deg, rgba(139, 157, 209, 0.52), rgba(114, 88, 146, 0.65))',
     sonicTags: ['Neo-Soul Pivot', 'Jordan Evans & Matthew Burnett', 'Toronto Underground'],
     story:
       '2014年9月发行的关键 EP，标志着 Daniel Caesar 正式与多伦多金牌制作双人组 Jordan Evans & Matthew Burnett 合作，将教堂福音和声融入暗调 Neo-Soul。',
@@ -226,7 +224,6 @@ export const ERAS = [
     keySignature: 'C#m9',
     bpm: 78,
     chordFreqs: [138.59, 164.81, 207.65, 246.94, 311.13],
-    gradient: 'linear-gradient(135deg, rgba(104, 146, 198, 0.52), rgba(70, 92, 140, 0.72))',
     sonicTags: ['Gospel-Soul', 'BADBADNOTGOOD', 'Kanye Flip', 'Live Instrumentation'],
     story:
       '以宗教朝圣与青年迷惘为主题的 EP，首次引入爵士乐团 BADBADNOTGOOD 的管弦律动，并以《Streetcar》惊艳翻唱/变奏 Kanye West 的《Street Lights》。',
@@ -365,7 +362,6 @@ export const ERAS = [
     keySignature: 'F#m9',
     bpm: 72,
     chordFreqs: [185.0, 220.0, 277.18, 329.63, 415.3],
-    gradient: 'linear-gradient(135deg, rgba(132, 174, 214, 0.56), rgba(169, 152, 214, 0.48))',
     sonicTags: ['Gospel Choir (Nevon Sinclair)', 'BADBADNOTGOOD', 'Kirk Franklin', 'Daniel Johnston'],
     story:
       '2017年封神首专。在 Matthew Burnett 与 Jordan Evans 掌舵下，Nevon Sinclair 编排的恢弘福音合唱团、Ian Culley 的吉他与 BADBADNOTGOOD 的现场演奏融为一体，斩获格莱美最佳 R&B 表演奖。',
@@ -563,7 +559,6 @@ export const ERAS = [
     keySignature: 'Bbm9',
     bpm: 82,
     chordFreqs: [116.54, 138.59, 174.61, 207.65, 261.63],
-    gradient: 'linear-gradient(135deg, rgba(165, 146, 216, 0.54), rgba(88, 124, 172, 0.68))',
     sonicTags: ['Psychedelic Soul', 'Oppenheimer Sample', 'The Neptunes', 'Jacob Collier', 'John Mayer'],
     story:
       '2019年第二张录音室专辑，声响从《Freudian》的教堂温暖转向冷峻、迷幻与存在主义实验。汇聚 Pharrell、John Mayer、Jacob Collier、Brandy 与 River Tiber。',
@@ -757,7 +752,6 @@ export const ERAS = [
     keySignature: 'Ebmaj9',
     bpm: 76,
     chordFreqs: [155.56, 196.0, 233.08, 293.66, 349.23],
-    gradient: 'linear-gradient(135deg, rgba(124, 168, 208, 0.50), rgba(212, 164, 188, 0.44))',
     sonicTags: ['Self-Produced', 'Dylan Wiggins', 'Raphael Saadiq', 'Mark Ronson', 'Acoustic Ballads'],
     story:
       '签约 Republic 后的第三张专辑，Daniel Caesar 与制作人 Dylan Wiggins (Sir Dylan) 主导大量自制声响，融合民谣吉他、70年代灵魂乐 (Raphael Saadiq) 与迷幻变调人声。',
@@ -1047,7 +1041,6 @@ export const ERAS = [
     keySignature: 'Amaj9',
     bpm: 71,
     chordFreqs: [110.0, 138.59, 164.81, 207.65, 246.94],
-    gradient: 'linear-gradient(135deg, rgba(136, 174, 214, 0.56), rgba(162, 204, 190, 0.42))',
     sonicTags: ['Faith & Fatherhood', 'Bon Iver', 'Sampha', 'Blood Orange', 'Yebba', 'Heba Kadry Mastering'],
     story:
       '2025年10月24日发行的第四张录音室专辑，以父亲、福音歌手兼牧师 Norwill "Spergy" Simmonds 的绰号命名。围绕信仰、家族根源与父子和解展开，邀请 Sampha、Bon Iver (Justin Vernon)、Blood Orange、Yebba 及父亲本人献声。',

@@ -222,6 +222,7 @@ export class AmbientDawEngine {
 // ============================================================================
 export function startSpectrumVisualizer(canvas, engine) {
   const ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let phase = 0;
 
   function draw() {
@@ -230,7 +231,7 @@ export function startSpectrumVisualizer(canvas, engine) {
     ctx.clearRect(0, 0, w, h);
 
     // Subtle DAW Grid lines
-    ctx.strokeStyle = 'rgba(141, 179, 212, 0.09)';
+    ctx.strokeStyle = 'rgba(124, 68, 29, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h * 0.5);
@@ -249,16 +250,16 @@ export function startSpectrumVisualizer(canvas, engine) {
         const x = i * barW + 1;
         const y = h - barH;
         const grad = ctx.createLinearGradient(0, y, 0, h);
-        grad.addColorStop(0, 'rgba(232, 168, 124, 0.85)');
-        grad.addColorStop(0.5, 'rgba(185, 167, 219, 0.72)');
-        grad.addColorStop(1, 'rgba(141, 179, 212, 0.4)');
+        grad.addColorStop(0, '#9b4c25');
+        grad.addColorStop(0.5, '#dc873a');
+        grad.addColorStop(1, '#efbf72');
         ctx.fillStyle = grad;
         ctx.fillRect(x, y, Math.max(2, barW - 2.5), barH);
       }
 
       // Live Oscilloscope Overlay
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(182, 211, 236, 0.85)';
+      ctx.strokeStyle = '#693b24';
       ctx.lineWidth = 1.4;
       const slice = w / data.wave.length;
       for (let i = 0; i < data.wave.length; i++) {
@@ -270,18 +271,18 @@ export function startSpectrumVisualizer(canvas, engine) {
       ctx.stroke();
     } else {
       // Ambient Idle Breathing Sine + Soft Ghost Bars
-      phase += 0.024;
+      if (!reduceMotion.matches) phase += 0.024;
       for (let i = 0; i < bars; i++) {
         const norm = i / bars;
         const breath = (Math.sin(phase + norm * 6) * 0.5 + 0.5) * 0.28 + 0.08;
         const barH = breath * h;
-        ctx.fillStyle = 'rgba(141, 179, 212, 0.16)';
+        ctx.fillStyle = 'rgba(190, 115, 43, 0.35)';
         ctx.fillRect(i * barW + 1, h - barH, Math.max(2, barW - 2.5), barH);
       }
 
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(185, 167, 219, 0.45)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#a85c2c';
+      ctx.lineWidth = 1.7;
       for (let x = 0; x < w; x += 3) {
         const y =
           h / 2 +
