@@ -97,7 +97,7 @@ export class AmbientDawEngine {
     // Breathing LFO modulating filter cutoff gently
     this.lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
-    this.lfo.frequency.value = 0.14; // ~7s breathing cycle
+    this.lfo.frequency.value = this.breathRate;
     lfoGain.gain.value = 260;
     this.lfo.connect(lfoGain);
     lfoGain.connect(this.filterNode.frequency);
@@ -111,8 +111,8 @@ export class AmbientDawEngine {
       osc.frequency.setValueAtTime(freq, now);
       osc.detune.setValueAtTime((idx - 2) * 5.5, now);
 
-      oscGain.gain.setValueAtTime(0.0001, now);
-      oscGain.gain.exponentialRampToValueAtTime(0.11 / this.currentChord.length, now + 1.4);
+      oscGain.gain.setValueAtTime(0, now);
+      oscGain.gain.setTargetAtTime(this.voiceLevel(idx), now, 0.08);
 
       osc.connect(oscGain);
       oscGain.connect(this.filterNode);
@@ -171,16 +171,32 @@ export class AmbientDawEngine {
     return this.isPlaying;
   }
 
-  setChord(freqs) {
-    if (!freqs || !freqs.length) return;
-    this.currentChord = freqs;
-    if (this.isPlaying && this.ctx && this.padOscs.length) {
-      const now = this.ctx.currentTime;
-      this.padOscs.forEach(({ osc }, idx) => {
-        const targetFreq = freqs[idx % freqs.length];
-        osc.frequency.exponentialRampToValueAtTime(targetFreq, now + 1.1);
-      });
-    }
+  // Distribute the ambient synth voices across the visible mixer channels.
+  voiceLevel(index) {
+    const value = this.levels[index % this.levels.length];
+    return value ? 0.14 / this.currentChord.length * 10 ** ((value - 85) / 50) : 0;
+  }
+
+  setScene(key, freqs, variant, levels) {
+    const changed = this.sceneKey !== key;
+    this.sceneKey = key;
+    this.levels = levels;
+    this.breathRate = 0.09 + (variant % 5) * 0.055;
+    // Vary the register of the existing ambient chord, independent of the recording.
+    this.currentChord = freqs.map((freq, i) =>
+      freq * (i === variant % freqs.length ? 0.5 : (variant >> i) & 1 ? 2 : 1)
+    );
+    if (!this.isPlaying) return;
+    const now = this.ctx.currentTime;
+    this.lfo.frequency.setTargetAtTime(this.breathRate, now, 0.1);
+    this.padOscs.forEach(({ osc, oscGain }, i) => {
+      oscGain.gain.cancelScheduledValues(now);
+      if (changed) {
+        oscGain.gain.setTargetAtTime(0, now, 0.012);
+        osc.frequency.setTargetAtTime(this.currentChord[i], now, 0.04);
+      }
+      oscGain.gain.setTargetAtTime(this.voiceLevel(i), now + (changed ? 0.06 : 0), 0.035);
+    });
   }
 
   setParam(name, value) {

@@ -71,8 +71,8 @@ function initAudioAndKnobs() {
     els.playBtn.classList.toggle('playing', playing);
     els.audioLed.classList.toggle('active', playing);
     els.playIcon.textContent = playing ? '❚❚' : '▶';
-    els.playLabel.textContent = playing ? 'Pause Ambient' : 'Play Ambient';
-    els.monitorModeChip.textContent = playing ? 'Live' : 'Standby';
+    els.playLabel.textContent = playing ? '暂停环境音' : '播放环境音';
+    els.monitorModeChip.textContent = playing ? '合成中' : '合成环境音';
   });
 
   document.querySelectorAll('.knob-unit').forEach((unit) => {
@@ -83,6 +83,9 @@ function initAudioAndKnobs() {
     let value = Number(unit.dataset.value);
 
     const dial = unit.querySelector('.knob-dial');
+    const tips = { reverb: '增加空间回响', cutoff: '频率越高，声音越明亮', noise: '调节磁带沙沙声', gain: '调节整体音量' };
+    dial.title = tips[param] + '，上下拖动或用方向键调节';
+    dial.setAttribute('aria-label', unit.querySelector('.knob-label').textContent);
     const indicator = unit.querySelector('.knob-indicator');
     const valueEl = unit.querySelector('.knob-value');
 
@@ -290,8 +293,8 @@ function selectEra(eraId) {
 
   // Shift the background glow and monitor to the selected release.
   document.body.setAttribute('data-era', era.id);
-  engine.setChord(era.chordFreqs);
-  els.monitorChordReadout.textContent = `${era.keySignature} · ${era.bpm} BPM`;
+
+
 
   // Update timeline scrubber (+1 for vault node)
   updateTimelineScrubber(eraIdx, ERAS.length + 1);
@@ -311,7 +314,7 @@ function renderEraSidebar(activeEra) {
   els.eraList.innerHTML = ERAS.map(
     (era) => `
     <button class="era-item ${era.id === activeEra.id ? 'active' : ''}" data-era-id="${era.id}" type="button" title="${era.type}">
-      <svg class="sleeve" viewBox="0 0 100 100" aria-hidden="true"><use href="./sleeves.svg#${era.id}"/></svg>
+      <img class="sleeve" src="./covers/${era.id}.jpg" alt="" />
       <span>
         <span class="era-item-title">${era.title}</span>
         <span class="era-item-sub">${era.year} · ${era.type.includes('Studio Album') ? 'Studio Album' : 'EP'}</span>
@@ -327,7 +330,7 @@ function renderEraSidebar(activeEra) {
 
   els.eraAmbientCard.innerHTML = `
     <div class="era-cover-art">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="./sleeves.svg#${activeEra.id}"/></svg>
+      <img src="./covers/${activeEra.id}.jpg" alt="${activeEra.title} 专辑封面" />
       <div class="era-cover-meta">
         <h3>${activeEra.title}</h3>
         <span>${activeEra.releaseDate} · ${activeEra.label}</span>
@@ -472,6 +475,12 @@ function renderInspector() {
   }
   const mix = state.mixerState[key];
   const hasSolo = mix.soloed.size > 0;
+  const muted = i => mix.muted.has(i) || (hasSolo && !mix.soloed.has(i));
+  const updateSound = () => engine.setScene(key, era.chordFreqs, Number(num),
+    track.stems.map((_, i) => muted(i) ? 0 : mix.levels[i]));
+  updateSound();
+  els.monitorModeChip.textContent = engine.isPlaying ? '合成中' : '合成环境音';
+  els.monitorChordReadout.textContent = track.title;
 
   els.inspectorPane.innerHTML = `
     <div class="inspector-header">
@@ -513,23 +522,24 @@ function renderInspector() {
     <div class="inspector-section">
       <div class="section-label">
         <span>Mixer</span>
-        <span>分轨混声与乐器拆解</span>
+        <span>合成声部混音</span>
       </div>
+      <p class="mix-help">下方文字介绍原曲配器。按钮和推子调节合成环境音，不含原曲录音。独奏只保留选中的声部。</p>
       <div class="mixer-channels">
         ${track.stems
           .map((stem, idx) => {
-            const isMuted = mix.muted.has(idx) || (hasSolo && !mix.soloed.has(idx));
+            const isMuted = muted(idx);
             const isSolo = mix.soloed.has(idx);
             const lvl = mix.levels[idx] ?? stem.level;
             const db = ((lvl - 85) * 0.4).toFixed(1);
-            const dbStr = Number(db) >= 0 ? `+${db} dB` : `${db} dB`;
+            const dbStr = lvl === 0 ? '−∞ dB' : Number(db) >= 0 ? `+${db} dB` : `${db} dB`;
             return `
               <div class="mixer-channel ${isMuted ? 'muted' : ''} ${isSolo ? 'soloed' : ''}" data-stem-idx="${idx}">
                 <div class="channel-top">
                   <span class="channel-name">${stem.ch}</span>
                   <div class="channel-controls">
-                    <button class="ms-btn ${mix.muted.has(idx) ? 'active-m' : ''}" data-action="mute" data-idx="${idx}" type="button" title="Mute Stem">M</button>
-                    <button class="ms-btn ${isSolo ? 'active-s' : ''}" data-action="solo" data-idx="${idx}" type="button" title="Solo Stem">S</button>
+                    <button class="ms-btn ${mix.muted.has(idx) ? 'active-m' : ''}" data-action="mute" data-idx="${idx}" type="button" aria-pressed="${mix.muted.has(idx)}">静音</button>
+                    <button class="ms-btn ${isSolo ? 'active-s' : ''}" data-action="solo" data-idx="${idx}" type="button" aria-pressed="${isSolo}">独奏</button>
                   </div>
                 </div>
                 <p class="channel-desc">${stem.desc}</p>
@@ -552,10 +562,10 @@ function renderInspector() {
       const action = btn.dataset.action;
       if (action === 'mute') {
         if (mix.muted.has(idx)) mix.muted.delete(idx);
-        else mix.muted.add(idx);
+        else { mix.muted.add(idx); mix.soloed.delete(idx); }
       } else if (action === 'solo') {
         if (mix.soloed.has(idx)) mix.soloed.delete(idx);
-        else mix.soloed.add(idx);
+        else { mix.soloed.add(idx); mix.muted.delete(idx); }
       }
       renderInspector();
     });
@@ -566,9 +576,10 @@ function renderInspector() {
       const idx = Number(slider.dataset.idx);
       const val = Number(e.target.value);
       mix.levels[idx] = val;
+      updateSound();
       const db = ((val - 85) * 0.4).toFixed(1);
       const dbEl = slider.parentElement.querySelector('.fader-db');
-      dbEl.textContent = Number(db) >= 0 ? `+${db} dB` : `${db} dB`;
+      dbEl.textContent = val === 0 ? '−∞ dB' : Number(db) >= 0 ? `+${db} dB` : `${db} dB`;
     });
   });
 }

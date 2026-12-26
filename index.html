@@ -47,7 +47,7 @@
       <!-- Real-time Spectrum & Waveform Monitor -->
       <div class="transport-monitor">
         <div class="monitor-meta">
-          <span class="monitor-state"><span class="brand-led" id="audioLed"></span><span id="monitorModeChip">Standby</span></span>
+          <span class="monitor-state"><span class="brand-led" id="audioLed"></span><span id="monitorModeChip">合成环境音</span></span>
           <span id="monitorChordReadout">F#m9 · 72 BPM</span>
         </div>
         <canvas id="spectrumCanvas" width="380" height="52" aria-label="Real-time frequency spectrum"></canvas>
@@ -55,9 +55,9 @@
 
       <!-- Transport Controls & Rotary Knobs -->
       <div class="transport-controls">
-        <button class="daw-btn daw-btn-play" id="playAmbientBtn" type="button" title="启动/暂停实时 Web Audio 梦核环境音景">
+        <button class="daw-btn daw-btn-play" id="playAmbientBtn" type="button" title="播放或暂停合成环境音，不播放原曲">
           <span class="btn-icon" id="playIcon" aria-hidden="true">▶</span>
-          <span class="btn-label" id="playLabel">Play Ambient</span>
+          <span class="btn-label" id="playLabel">播放环境音</span>
         </button>
 
         <div class="knobs-rack" aria-label="DAW Real-time Audio Parameters">
@@ -65,7 +65,7 @@
             <div class="knob-dial" tabindex="0" role="slider" aria-label="Reverb Space" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68">
               <div class="knob-indicator"></div>
             </div>
-            <span class="knob-label">Space</span>
+            <span class="knob-label">混响</span>
             <span class="knob-value">68%</span>
           </div>
 
@@ -73,7 +73,7 @@
             <div class="knob-dial" tabindex="0" role="slider" aria-label="Lowpass Filter Cutoff" aria-valuemin="280" aria-valuemax="4200" aria-valuenow="1450">
               <div class="knob-indicator"></div>
             </div>
-            <span class="knob-label">Warmth</span>
+            <span class="knob-label">明亮度</span>
             <span class="knob-value">1450Hz</span>
           </div>
 
@@ -81,7 +81,7 @@
             <div class="knob-dial" tabindex="0" role="slider" aria-label="Tape Grain Noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="32">
               <div class="knob-indicator"></div>
             </div>
-            <span class="knob-label">Grain</span>
+            <span class="knob-label">底噪</span>
             <span class="knob-value">32%</span>
           </div>
 
@@ -89,7 +89,7 @@
             <div class="knob-dial" tabindex="0" role="slider" aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65">
               <div class="knob-indicator"></div>
             </div>
-            <span class="knob-label">Master</span>
+            <span class="knob-label">总音量</span>
             <span class="knob-value">65%</span>
           </div>
         </div>
@@ -101,10 +101,10 @@
       <div class="timeline-header">
         <div class="timeline-title-group">
           <h2>Timeline</h2>
-          <span class="timeline-hint">点击或拖动时间轴切换专辑</span>
+          <span class="timeline-hint">选专辑或曲目切换合成音色 · 上下拖动旋钮</span>
         </div>
         <div class="view-tabs" role="tablist">
-          <button class="view-tab active" data-view="studio" role="tab" aria-selected="true">DAW 编曲台</button>
+          <button class="view-tab active" data-view="studio" role="tab" aria-selected="true">曲目与混音</button>
           <button class="view-tab" data-view="vault" role="tab" aria-selected="false">未收录与采样</button>
           <button class="view-tab" data-view="credits" role="tab" aria-selected="false">词曲与制作人</button>
         </div>
@@ -132,7 +132,7 @@
       <div class="filter-pills" id="filterPills">
         <button class="pill active" data-filter="all">全部音轨</button>
         <button class="pill" data-filter="sampled">含采样 / 变奏</button>
-        <button class="pill" data-filter="featured">Feat. 合作</button>
+        <button class="pill" data-filter="featured">合作曲目</button>
         <button class="pill" data-filter="choir">福音合唱</button>
         <button class="pill" data-filter="unreleased">未收录 / Demo</button>
       </div>
