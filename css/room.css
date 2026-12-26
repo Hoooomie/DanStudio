@@ -175,3 +175,26 @@
   .queue strong { font-size:15px; }
   .play-bar .sleeve { width:32px; }
 }
+
+#pairBatch { margin-bottom:10px; }
+dialog .matches label.result-row {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:0;
+  font-weight:400;
+  cursor:pointer;
+}
+dialog .matches input[type=checkbox] {
+  accent-color:var(--brick);
+  width:19px;
+  height:19px;
+  margin:0;
+  flex:none;
+}
+.matches .filename { color:var(--brick); overflow-wrap:anywhere; }
+.matches .result-row small { display:block; line-height:1.55; margin:4px 0; }
+@media(max-width:480px) {
+  .matches .result-row img { width:42px; }
+  .matches .result-row strong { font-size:16px; }
+}

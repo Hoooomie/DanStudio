@@ -9,6 +9,7 @@ import {
 } from './ui.js';
 
 import { journal } from './journal.js';
+import { cueControl } from './cueview.js';
 import { shortCut } from './mixview.js';
 
 export const picks = ['freudian','blonde','isolation','ctrl','lahai','rose','taketime','gemini'].map(id=>refs.get(id));
@@ -350,6 +351,7 @@ export function logCard(log) {
       <small>${log.date} <span class="stars" role="img" aria-label="${log.stars?log.stars+' 星':'未评分'}">${'★'.repeat(log.stars)}</span></small>
       <h3><a href="${pathOf(item)}">${esc(displayName(item))} · ${esc(item.artist.name)}</a></h3>
       ${log.body?`<p>${esc(log.body)}</p>`:''}
+      ${cueControl(log)}
     </div>
     <div class="log-actions">${iconBtn('editLog',log.id,'编辑这篇听记','edit')}${iconBtn('deleteLog',log.id,'删除这篇听记','trash')}</div>
   </article>`;
@@ -366,9 +368,9 @@ export function collectionPage(tab='likes') {
   let content;
   if (tab==='logs') {
     content=items.length?journal(logCard):
-      empty('还没有听记','从《Freudian》开始。写下今天注意到的一个声音，下次再来听听它有没有变化。',logButton(refs.get('freudian')));
+      empty('还没有听记','从《Freudian》开始，写下今天听见的一个细节。记录过的唱片会出现在封面日历里，还能印成一张月历海报。',logButton(refs.get('freudian')));
   } else if(tab==='tapes') {
-    content=`<div class="section-head"><h2>我的歌单</h2><div class="actions"><a class="text-link" href="#/mixtape">按时长选歌</a><button class="btn outlined" data-action="newTape">${icon('plus',17)}新建歌单</button></div></div>`+
+    content=`<div class="section-head tape-actions"><h2>我的歌单</h2><div class="actions"><a class="text-link" href="#/mixtape">按时长选歌</a><button class="text-link" data-action="pasteTape">${icon('list',17)}粘贴曲目</button><button class="btn outlined" data-action="newTape">${icon('plus',17)}新建歌单</button></div></div>`+
       (items.length?`<div class="links-grid">${items.map(t=>`<a class="duet" href="#/mix/${t.id}">${tapeArt(t.songs)}<span><strong>${esc(t.name)}</strong><small>${t.songs.length} 首 · ${timeLabel(asSongs(t.songs).reduce((n,t)=>n+t.seconds,0))}</small></span>${icon('chevron',16)}</a>`).join('')}</div>`:
       empty('留一份自己的曲序','点曲目旁的加号，或把一条导听路线存为歌单。','<a href="#/routes" class="btn">选条路线</a>'));
   } else {
@@ -464,7 +466,7 @@ export function aboutPage() {
     <p>目录精选 ${artistList.length} 组音乐人的 ${albums.length} 张专辑与 EP、${singleTracks.length} 首独立单曲，共 ${songs.length} 条曲目记录，包含不同版本和重复收录。曲序、署名、发行信息及时长参照各专辑页注明的 Apple Music 美国区版本或 MusicBrainz 条目。时长按秒取整，唱片封面及录音权利归相应权利人所有。本项目为独立乐迷作品。</p>
     <p>导听、情绪分类和相近推荐属于编辑视角。音乐人之间的链接根据收录曲名和联名署名生成，不代表完整合作史。Daniel 混音台中的听感、配器、制作名单、采样及未发行资料仅作为探索线索，部分信息未经核实。</p>
     <h2>我能听到什么？</h2>
-    <p>原曲按钮会在新窗口打开 Apple Music 或 SoundCloud，播放条件取决于当地服务。混音台只演示合成音色，不能分离原曲人声。听音室可以播放你从设备选取的音频。歌曲页也可以临时关联自己的文件，歌单中已关联的曲目可按顺序播放。</p>
+    <p>原曲按钮会在新窗口打开 Apple Music 或 SoundCloud，播放条件取决于当地服务。混音台只演示合成音色，不能分离原曲人声。听音室可以播放你从设备选取的音频。歌曲页也可以临时关联自己的文件，歌单中已关联的曲目可按顺序播放。曲目听记可以标记时间点，选取同一版本的本机文件就能从那里回听。</p>
     <h2>哪些东西会留下？</h2>
     <p>收藏、想听、听记、歌单、路线进度和配色保存在当前浏览器。清除站点数据或使用隐私窗口可能使记录消失。请在「我的唱片柜」导出备份。分享歌单时，只有歌单名和曲目编号进入链接，听记与本机文件不会附上。</p>
     <p>本机音频和曲目关联仅在当前标签页有效，刷新或关闭后需重新选择。听记草稿暂存在当前标签页，听记搜索只在本地进行。网站由 GitHub 托管，访问外部音乐平台时由对应平台处理请求。</p>

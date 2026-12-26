@@ -206,3 +206,82 @@ test('offline copy contains exactly the public UI, metadata, art and typefaces',
   assert.equal(manifest.start_url,'./');
   for(const i of manifest.icons)assert.ok(files.includes(i.src.substring(2)));
 });
+
+import { filenameCandidates, suggestFiles } from '../js/matching.js';
+import { cueLabel, readCue, parseTime } from '../js/cues.js';
+
+test('local name suggestions preserve ambiguous versions and skip existing or conflicting matches',()=>{
+  const ids=name=>filenameCandidates(name).map(t=>t.id);
+  assert.deepEqual(ids('01 - Get You (feat. Kali Uchis).wav'),['freudian.1']);
+  assert.deepEqual(ids('Daniel Caesar - Freudian - 09. Transform.m4a'),['freudian.9']);
+  assert.deepEqual(ids('20 Something.mp3'),['ctrl.14']);
+  assert.deepEqual(ids('Best Part.wav'),['freudian.2','her.10']);
+  assert.deepEqual(ids('Best Part - Daniel Caesar & H.E.R..wav'),['freudian.2']);
+  assert.deepEqual(ids('Daniel Caesar & H.E.R. - Best Part.wav'),['freudian.2']);
+  assert.deepEqual(ids('Best Part - H.E.R. & Daniel Caesar.wav'),['her.10']);
+  assert.deepEqual(ids('H.E.R. & Daniel Caesar - Best Part.wav'),['her.10']);
+  assert.deepEqual(ids('H.E.R. - Best Part.wav'),['her.10']);
+  assert.deepEqual(ids('Daniel Caesar – Best Part.flac'),['freudian.2']);
+  assert.deepEqual(ids('some best part recording.wav'),[]);
+  const batch=['Get You.wav','Get You.flac','Japanese Denim.mp3','Best Part.wav','Transform.ogg','My Tape.wav'];
+  const files=batch.map((name,index)=>({file:{name},index,song:index===5?refs.get('freudian.9'):null}));
+  const suggestions=suggestFiles(files);
+  assert.equal(suggestions.free,5);
+  assert.deepEqual(suggestions.matches.map(row=>row.song.id),['v-japanese-denim']);
+});
+
+test('listening marks validate lengths and survive backup without audio or file names',()=>{
+  assert.equal(cueLabel(readCue('2：05.50','130.25')),'2:05.5 – 2:10.25');
+  assert.equal(cueLabel(readCue('0','')),'0:00');
+  assert.equal(parseTime('１：０３'),63);
+  assert.deepEqual(readCue('1.80','2.05'),{at:1.8,end:2.05});
+  assert.deepEqual(readCue('1.11','1.36'),{at:1.11,end:1.36});
+  for(const bad of ['1:60','-10','None','Infinity','1:2:3','',':23','1:3.256'])assert.throws(()=>parseTime(bad));
+  for(const bad of ['1','3.24','999999'])assert.throws(()=>readCue('3',bad));
+  const good={id:'user-001',ref:'freudian.2',stars:4,date:'2024-02-29',body:'',cue:{at:8.25,end:null}};
+  const data={...emptyShelf(),logs:[{...good,cue:{...good.cue,file:'private.wav'}}]};
+  assert.deepEqual(validateShelf(data).logs,[good]);
+  for(const bad of [{at:-1,end:1},{at:1,end:0},{at:'2',end:null},{at:Infinity,end:null},{at:12,end:12.1}]) {
+    assert.throws(()=>validateShelf({...data,logs:[{...good,cue:bad}]}));
+  }
+  assert.throws(()=>validateShelf({...data,logs:[{...good,ref:'freudian'}]}));
+});
+
+import { trackSheet, pastedTracks } from '../js/matching.js';
+import { monthPrint } from '../js/journal.js';
+
+test('text transfer round trips the whole catalog, including bonus and punctuation variants',()=>{
+  for(let i=0;i<songs.length;i+=40) {
+    const part=songs.slice(i,i+40);
+    const lines=pastedTracks(trackSheet(part));
+    assert.equal(lines.length,part.length);
+    assert.deepEqual(lines.map(r=>r.matches.map(t=>t.id)),part.map(t=>[t.id]));
+  }
+  assert.equal(pastedTracks('Best Part')[0].matches.length,2);
+  assert.equal(pastedTracks('  \n ').length,0);
+  assert.deepEqual(pastedTracks('  01. Get You \n\n 20 Something - SZA \n').map(r=>r.matches[0].id),['freudian.1','ctrl.14']);
+  assert.throws(()=>pastedTracks('x\n'.repeat(101)));
+});
+test('calendar printer sees cover IDs and day numbers, never personal listening notes or marks',()=>{
+  const entries=[{ref:'freudian.1',date:'2024-02-29',id:'private',body:'private',stars:2,cue:{at:7.5,end:null}}];
+  assert.deepEqual(monthPrint(monthFor(entries,'2024-02')),{
+    month:'2024-02',count:29,pad:3,days:[{day:29,cover:'freudian'}],notes:1,artists:1
+  });
+});
+
+test('compact posters resolve every title and track, and older links still open',()=>{
+  const title='听'.repeat(50);
+  for(let i=0;i<songs.length;i+=40) {
+    const list=songs.slice(i,i+40).map(t=>t.id);
+    const tape={name:title,songs:list};
+    const url=tapeLink(tape);
+    assert.ok(url.length<300 && url.startsWith('#/tape?v=1&'));
+    assert.deepEqual(readTape(new URLSearchParams(url.split('?')[1])),tape);
+    assert.deepEqual(readTape(new URLSearchParams({name:title,songs:list.join(',')})),tape);
+  }
+  // Regression fixture from the initial release-code order.
+  assert.deepEqual(readTape(new URLSearchParams('v=1&n=U2lkZSBB&s=DBDCjA')),{name:'Side A',songs:['freudian.1','freudian.2','v-japanese-denim']});
+  for (const bad of ['v=2&n=YQ&s=DC','v=1&n=YQ&s=DCDBDC','v=1&n=YQ&s=AA','v=1&n=YQ&s=D','v=1&n=YQ&s=--','v=1&n=_w&s=DB']) {
+    assert.equal(readTape(new URLSearchParams(bad)),null);
+  }
+});

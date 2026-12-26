@@ -1,4 +1,4 @@
-import { albums, coverOf, asSongs, duration, routes } from './catalog.js';
+import { albums, coverOf, asSongs, duration, routes, refs } from './catalog.js';
 import qrcode from '../vendor/qrcode.js';
 
 const ink='#422516', copper='#a44822', ivory='#fff6e5';
@@ -115,7 +115,8 @@ function code(g,url,x,y,area,ratio) {
 
 export async function drawPoster({ref,route,tape,url}) {
   const canvas=document.createElement('canvas');
-  const ratio=url.length>230?2:1;
+  const wideCode=!!tape&&url.length>175;
+  const ratio=url.length>380?2:1;
   canvas.width=1080*ratio;canvas.height=1350*ratio;
   const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
   g.scale(ratio,ratio);
@@ -173,14 +174,101 @@ export async function drawPoster({ref,route,tape,url}) {
       const baseline=998+i*55;
       letters(g,pad(i+1),70,baseline,'25px '+mono,copper);
       lineFit(g,song.name+(song.bonus?' · 加曲':''),133,baseline,382,32,'700',ink,22);
-      lineFit(g,song.artist.name,540,baseline,212,26,'400',ink,19);
+      lineFit(g,song.artist.name,540,baseline,wideCode?170:212,26,'400',ink,19);
     });
     if(list.length<tracks.length) letters(g,'+ '+(tracks.length-list.length)+' MORE',620,932,'22px '+mono,copper,'right');
   }
-  code(g,url,778,962,234,ratio);
-  letters(g,'扫码打开这'+(ref?(ref.album?'首歌':'张专辑'):route?'条路线':'份歌单'),895,1234,'700 23px '+hand,ink,'center');
+  if(wideCode)code(g,url,728,914,284,ratio);
+  else code(g,url,778,962,234,ratio);
+  letters(g,'扫码打开这'+(ref?(ref.album?'首歌':'张专辑'):route?'条路线':'份歌单'),wideCode?870:895,1234,'700 23px '+hand,ink,'center');
   rule(g,68,1266,944,2);
   letters(g,'DANSTUDIO    /    R&B RECORD SHOP',68,1310,'21px '+mono,ink);
   for(let i=0;i<53;i++)rule(g,696+i*6,1288,2,i%5===0?23:11,ink);
+  return canvas;
+}
+
+// A 3:4 desk calendar. The grid keeps Monday as the first column, as in the diary.
+export async function drawCalendar(data, night=false) {
+  const canvas=document.createElement('canvas');
+  canvas.width=1080; canvas.height=1440;
+  const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+  const palette=night?
+    {paper:'#261f2a',ink:'#ffefd5',muted:'#dac5b7',accent:'#f6ad63',shade:'#372f39',line:'#846a61',glow:'#824942'}:
+    {paper:'#fff7e8',ink:'#452819',muted:'#886143',accent:'#ad4618',shade:'#f7ead1',line:'#c99472',glow:'#ffca79'};
+  const [year,month]=data.month.split('-');
+  const monthName=['January','February','March','April','May','June','July','August','September','October','November','December'][Number(month)-1];
+  const dayCover=new Map(data.days.map(d=>[d.day,d.cover]));
+  const ids=[...new Set(data.days.map(d=>d.cover))];
+  const records=ids.map(id=>coverOf(refs.get(id)));
+  const pictures=await Promise.all(records.map(sleeve));
+  const covers=new Map(ids.map((id,i)=>[id,pictures[i]]));
+  await Promise.allSettled([document.fonts.load('24px "DM Mono"'),document.fonts.load('700 80px "Comic Neue"')]);
+  canvas.setAttribute('aria-label',data.month+' 月历海报 · '+data.days.length+' 天 · '+data.notes+' 篇听记 · '+data.artists+' 组音乐人');
+  canvas.setAttribute('role','img');
+
+  const wash=g.createRadialGradient(822,174,16,850,234,553);
+  wash.addColorStop(0,palette.glow); wash.addColorStop(1,palette.paper);
+  g.fillStyle=wash;g.fillRect(0,0,1080,1440);
+  for(let y=40;y<380;y+=11) for(let x=574;x<1080;x+=11) {
+    const d=Math.hypot(x-925,y-141)/342;
+    if(d<1)circle(g,x,y,1.4*(1-d*.69),night?'#fff2d481':'#76280575');
+  }
+  grain(g);
+
+  disc(g,94,79,30,'#fdaf4d'); glint(g,122,50,14,palette.accent);
+  letters(g,'DanStudio',137,94,'700 45px '+hand,palette.ink);
+  letters(g,'LISTENING DIARY',63,166,'26px '+mono,palette.accent);
+  lineFit(g,monthName,56,288,534,120,'700',palette.ink,69);
+  letters(g,year+'  /  '+month,66,355,'42px '+mono,palette.accent);
+  glint(g,366,344,20,palette.accent);glint(g,396,322,11,palette.accent);
+  // A small stack of the most recent distinct sleeves, plus a peeking record.
+  const count=Math.min(pictures.length,3);
+  disc(g,868,215,154,records[0].accent);
+  for(let i=count-1;i>=0;i--) {
+    const t=count===1?0:i/(count-1);
+    cover(g,pictures[i],count===1?655:612+t*107,121-t*57,246,-.115+t*.225);
+  }
+  const left=64, width=952, step=width/7;
+  rule(g,left,413,width,3,palette.ink);
+  ['MON','TUE','WED','THU','FRI','SAT','SUN'].forEach((name,col)=>{
+    letters(g,name,left+(col+.5)*step,469,'26px '+mono,col>=5?palette.accent:palette.muted,'center');
+  });
+  const rows=Math.ceil((data.pad+data.count)/7);
+  const rowPitch=Math.min(142,726/rows);
+  const side=Math.min(125,rowPitch-9);
+  const top=498+(726-rows*rowPitch)/2;
+  for(let day=1;day<=data.count;day++) {
+    const idx=data.pad+day-1;
+    const col=idx%7;
+    const x=Math.round(left+(col+.5)*step-side/2);
+    const y=Math.round(top+Math.floor(idx/7)*rowPitch+(rowPitch-side)/2);
+    const picture=covers.get(dayCover.get(day));
+    if(picture) {
+      g.save();
+      g.shadowBlur=12;g.shadowOffsetY=6;g.shadowColor='#1c0f0b59';
+      g.fillStyle=palette.shade;g.fillRect(x,y,side,side);
+      g.restore();
+      g.drawImage(picture,x,y,side,side);
+      const fade=g.createLinearGradient(0,y+side*.5,0,y+side);
+      fade.addColorStop(0,'#150c0700');fade.addColorStop(1,'#150c07ef');
+      g.fillStyle=fade;g.fillRect(x,y,side,side);
+      letters(g,pad(day),x+10,y+side-10,'24px '+mono,'#fffaec');
+    } else {
+      rule(g,x,y,side,side,palette.shade);
+      letters(g,pad(day),x+side/2,y+side/2+10,'29px '+mono,col>=5?palette.accent:palette.muted,'center');
+    }
+  }
+  rule(g,left,1250,width,2,palette.ink);
+  for (const [i,[n,label]] of [[data.days.length,'天有记录'],[data.notes,'篇听记'],[data.artists,'组音乐人']].entries()) {
+    const x=left+i*332;
+    const value=pad(n);
+    const font='700 78px '+hand;
+    letters(g,value,x,1342,font,palette.ink);
+    const nameX=x+g.measureText(value).width+18;
+    lineFit(g,label,nameX,1334,x+278-nameX,29,'700',palette.accent,21);
+  }
+  rule(g,left,1373,width,1,palette.line);
+  letters(g,'DS    /    '+year+'.'+month+'      MY RECORD SHELF',left,1411,'21px '+mono,palette.muted);
+  for(let i=0;i<50;i++)rule(g,720+i*6,1393,2,i%5===0?22:12,palette.muted);
   return canvas;
 }

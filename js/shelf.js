@@ -1,4 +1,5 @@
 import { refs, routes } from './catalog.js';
+import { validCue } from './cues.js';
 
 export const STORE_KEY = 'danstudio:shelf:1';
 const steps = new Set(routes.flatMap(route => route.songs.map(song => route.id + '/' + song.id)));
@@ -30,7 +31,12 @@ export function validateShelf(data) {
   out.logs=data.logs.map(l=>{
     check(l && entryId(l.id) && refs.has(l.ref) && isDate(l.date) && typeof l.body==='string' &&
       l.body.length<=800 && Number.isInteger(l.stars) && l.stars>=0 && l.stars<=5);
-    return {id:l.id,ref:l.ref,date:l.date,body:l.body,stars:l.stars};
+    const log={id:l.id,ref:l.ref,date:l.date,body:l.body,stars:l.stars};
+    if (l.cue!=null) {
+      check(refs.get(l.ref).album && validCue(l.cue));
+      log.cue={at:l.cue.at,end:l.cue.end};
+    }
+    return log;
   });
   out.tapes=data.tapes.map(t=>{
     check(t && entryId(t.id) && typeof t.name==='string' && t.name.trim() && t.name.length<=50);

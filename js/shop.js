@@ -9,10 +9,14 @@ import {
   masthead, picks, home, hero, shelfStrip, catalog, artistPage, albumPage, songPage, routesPage,
   routePage, collectionPage, tapePage, vaultPage, aboutPage, notFound, searchResults, logCard,
 } from './views.js';
-import { roomPage, attachRoom, soundAction, leaveRoom, hasLocalQueue, pauseForExternal, fileFor, pairSong, pairedSong } from './room.js';
+import { roomPage, attachRoom, soundAction, leaveRoom, hasLocalQueue, pauseForExternal, fileFor, pairSong, pairedSong, batchCandidates, applyBatch, momentOf, revisit, refreshCues } from './room.js';
+import { cueForm } from './cueview.js';
+import { readCue } from './cues.js';
+import { filenameCandidates } from './matching.js';
+import { textOption, wireText, importDialog, rememberPasteName, resetPaste } from './transfer.js';
 
 import { buildSession, choose, mixSummary } from './mixtape.js';
-import { notebook, monthFor, journalResults } from './journal.js';
+import { notebook, monthFor, monthPrint, journalResults } from './journal.js';
 import { composer } from './mixview.js';
 import { openOffline } from './offline.js';
 const mixes=new Map();
@@ -39,7 +43,10 @@ function readDraft(key) {
   try {
     const d=JSON.parse(sessionStorage.getItem(key));
     if (d && typeof d.body==='string' && d.body.length<=800 && (d.date===''||/^\d{4}-\d\d-\d\d$/.test(d.date))
-      && Number.isInteger(d.stars)&&d.stars>=0&&d.stars<=5) return d;
+      && Number.isInteger(d.stars)&&d.stars>=0&&d.stars<=5 &&
+      (d.mark==null || (typeof d.mark==='boolean' && [d.atText,d.endText].every(x=>typeof x==='string' && x.length<=11)))) {
+      return {body:d.body,date:d.date,stars:d.stars,mark:d.mark,atText:d.atText,endText:d.endText};
+    }
   } catch {}
   return null;
 }
@@ -52,6 +59,7 @@ function keepDraft() {
   if(!form) return;
   const data=new FormData(form);
   const d={date:data.get('date'),body:data.get('body'),stars:Number(data.get('stars'))};
+  if (data.has('at')) Object.assign(d,{mark:data.has('mark'),atText:data.get('at'),endText:data.get('end')});
   const key=draftKey(form.dataset.id,form.dataset.ref);
   remember(drafts,key,d);
   try { sessionStorage.setItem(key,JSON.stringify(d)); } catch {}
@@ -104,8 +112,10 @@ function openDialog(title,html,css='',focus='') {
   if (focus) dialog.querySelector(focus)?.focus({preventScroll:true});
 }
 function alertUser(text) {
-  if (dialog.open) dialog.querySelector('.dialog-message').textContent=text;
-  else notify(text);
+  if (!dialog.open) {notify(text);return;}
+  const message=dialog.querySelector('.dialog-message');
+  message.textContent=text;
+  message.scrollIntoView({block:'nearest'});
 }
 function closeDialog() {
   if (dialog.open) dialog.close();
@@ -297,13 +307,16 @@ function logForm(item,log) {
       ${[1,2,3,4,5].map(i=>`<button type="button" data-action="rate" data-id="${i}" aria-label="${i} 星" aria-pressed="${i<=stars}">${icon('star',25,i<=stars)}</button>`).join('')}
     </fieldset>
     <label>听见了什么？<textarea name="body" maxlength="800" placeholder="听感、回忆、想再听一次的地方…" rows="4">${esc(initial?.body)}</textarea></label>
+    ${item.album?cueForm(initial,momentOf(item.id)):''}
     <div id="draftInfo" ${draft?'':'hidden'}><small>草稿暂存在本标签页</small><button type="button" data-action="discardDraft" class="underlink">放弃草稿</button></div>
     <p class="fine">听记只存在这台设备。保存后会从「想听」移出这条记录。</p>
-    <button class="btn" type="submit">保存听记</button></form>`);
+    <div class="log-submit"><button class="btn" type="submit">保存听记</button></div></form>`,'log-dialog');
+  $('.log-submit').prepend(dialog.querySelector('.dialog-message'));
 }
-function tapeForm({tape,tracks=[],name=''}) {
-  openDialog(tape?'修改歌单名':'新建歌单',`<form id="tapeForm" data-id="${tape?.id||''}" data-keys="${(tape?.songs||tracks).join(',')}">
+function tapeForm({tape,tracks=[],name='',fromPaste=false}) {
+  openDialog(tape?'修改歌单名':'新建歌单',`<form id="tapeForm" ${fromPaste?'data-from-paste':''} data-id="${tape?.id||''}" data-keys="${(tape?.songs||tracks).join(',')}">
     <label>歌单名称<input type="text" name="name" maxlength="50" required value="${esc(tape?.name||name)}" placeholder="给这张歌单取个名字"></label>
+    ${fromPaste?`<button class="text-link return-paste" type="button" data-action="pasteTape">${icon('left',16)}返回核对 · 已选 ${tracks.length} 首</button>`:''}
     <p class="fine">每份歌单最多放 40 首。分享前可以调整顺序。</p>
     <button class="btn" type="submit">${tape?'保存名称':'创建歌单'}</button></form>`,'','input[name=name]');
 }
@@ -362,15 +375,15 @@ function share(target,tape=null) {
     <p class="fine">${tape?'链接包含歌单名和当前曲序。':'链接会直接打开这一页。'}不包含听记和本机音频。</p>
     <label class="share-url">分享链接<input aria-label="分享链接" readonly value="${esc(url)}"></label>
     <div class="actions"><button class="btn" data-action="copy">${icon('link',17)}复制链接</button>
-    ${(ref||tape||route)?'<button class="btn outlined" id="poster" disabled>生成海报中…</button>':''}</div>`,'share-modal');
+    ${(ref||tape||route)?'<button class="btn outlined" id="poster" disabled>生成海报中…</button>':''}</div>
+    ${textOption({ref,route,tape})}`,'share-modal');
+  wireText({copy:copyField,download});
   const save=$('#poster');
   if (!save) return;
   import('./poster.js').then(({drawPoster})=>drawPoster({ref,route,tape,url})).then(canvas=>{
     if(!save.isConnected) return;
     $('#preview').replaceChildren(canvas);
-    save.disabled=false;
-    save.textContent='保存海报';
-    save.onclick=()=>canvas.toBlob(blob=>blob?download(blob,'DanStudio-'+(ref?.id||route?.id||'mixtape')+'.png'):alertUser('未能导出图片，请复制链接。'));
+    imageActions(canvas,save,'DanStudio-'+(ref?.id||route?.id||'mixtape')+'.png');
   }).catch(()=>{save.textContent='图片未加载，请复制链接';});
 }
 
@@ -418,14 +431,13 @@ function addTo(tape,song) {
     picker.focus({preventScroll:true});
   } else notify('已加入「'+tape.name+'」');
 }
-async function copyLink() {
-  const input=$('.share-url input');
+async function copyField(input,message) {
   try {
     await navigator.clipboard.writeText(input.value);
-    if (input.isConnected) alertUser('分享链接已复制');
+    if (input.isConnected) alertUser(message);
   } catch {
     input.focus();input.select();
-    alertUser('链接已选中，请用系统菜单或 Ctrl / ⌘ + C 复制。');
+    if (input.isConnected) alertUser('内容已选中，请用系统菜单或 Ctrl / ⌘ + C 复制。');
   }
 }
 
@@ -453,10 +465,11 @@ function actionFor(button) {
     case 'moreLogs':{
       const pos=notebook.limit;
       notebook.limit+=20;
-      $('#matchingLogs').innerHTML=journalResults(logCard);
+      $('#matchingLogs').innerHTML=journalResults(logCard);refreshCues();
       $('#matchingLogs').querySelectorAll('.log a')[pos*2]?.focus({preventScroll:true});
       break;
     }
+    case 'monthPoster':calendarDialog();break;
     case 'monthTape':{
       const model=monthFor(shelf.logs,notebook.month);
       tapeForm({name:model.label+'的听记',tracks:model.tracks.slice(0,40)});
@@ -526,8 +539,15 @@ function actionFor(button) {
     }
     case 'share':share(key);break;
     case 'shareTape':share(null,key?findTape(key):readTape(params));break;
-    case 'copy':copyLink();break;
+    case 'copy':copyField($('.share-url input'),'分享链接已复制');break;
+    case 'pasteTape':importDialog(openDialog,tapeForm);break;
     case 'log':logForm(refs.get(key));break;
+    case 'playCue':{
+      const log=shelf.logs.find(l=>l.id===key);
+      if(log?.cue)revisit(log,notify);
+      else notify('这篇听记已经更新。请重新打开听记列表。');
+      break;
+    }
     case 'discardDraft':{
       const {id,ref}=$('#logForm').dataset;
       confirmAction('放弃这份草稿？','尚未保存的修改会丢失。','放弃',()=>{
@@ -555,6 +575,7 @@ function actionFor(button) {
     case 'newTape':tapeForm({tracks:key?[key]:[]});break;
     case 'rename':tapeForm({tape:findTape(key)});break;
     case 'add':addSong(key);break;
+    case 'batchLocal':batchDialog();break;
     case 'lookupLocal':pairDialog(Number(key));break;
     case 'matchLocal':{
       pairSong(Number(key),ref);
@@ -613,14 +634,18 @@ document.addEventListener('submit',e=>{
   const fields=new FormData(form), key=form.dataset.id;
   try {
     if (form.id==='logForm') {
-      saveLog({id:key||newId(),ref:form.dataset.ref,date:fields.get('date'),stars:Number(fields.get('stars')),body:fields.get('body').trim()});
+      const log={id:key||newId(),ref:form.dataset.ref,date:fields.get('date'),stars:Number(fields.get('stars')),body:fields.get('body').trim()};
+      if (fields.has('mark')) log.cue=readCue(fields.get('at'),fields.get('end'));
+      saveLog(log);
       discardDraft(draftKey(key,form.dataset.ref));
       closeDialog();refresh();notify('听记已存到「我的唱片柜」');
     } else if (form.id==='tapeForm') {
       const name=fields.get('name').trim();
       if (!name) {alertUser('请先输入歌单名');return;}
       const tape={name,id:key||newId(),songs:key?findTape(key).songs:form.dataset.keys.split(',').filter(Boolean)};
-      saveTape(tape);closeDialog();
+      saveTape(tape);
+      if(form.hasAttribute('data-from-paste'))resetPaste();
+      closeDialog();
       if (key) refresh();else navigate('#/mix/'+tape.id);
       notify(key?'已修改歌单名':'歌单已存到「我的唱片柜」');
     }
@@ -628,12 +653,20 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
   const field=e.target;
+  if (field.matches('#tapeForm[data-from-paste] input[name=name]'))rememberPasteName(field.value);
   if (field.id==='logQuery') {
     notebook.query=field.value;
     notebook.limit=20;
-    $('#matchingLogs').innerHTML=journalResults(logCard);
+    $('#matchingLogs').innerHTML=journalResults(logCard);refreshCues();
   }
-  if (field.closest('#logForm'))keepDraft();
+  if (field.closest('#logForm')) {
+    if (field.name==='mark') {
+      const controls=$('#cueFields');
+      controls.hidden=!field.checked;
+      if(field.checked)controls.scrollIntoView({block:'nearest'});
+    }
+    keepDraft();
+  }
   if (field.id==='query') {
     $('#results').innerHTML=searchResults(field.value);
     $('#results').scrollTop=0;
@@ -666,7 +699,7 @@ render();
 
 function showPairings(i,query) {
   const list=query.trim()?search(query).filter(x=>x.group==='songs').map(x=>x.item):
-    [...new Set([...shelf.later,...shelf.likes,'freudian.1','freudian.2','v-japanese-denim','freudian.9'])].map(k=>refs.get(k)).filter(t=>t?.album);
+    [...new Set([...filenameCandidates(fileFor(i).name).map(t=>t.id),...shelf.later,...shelf.likes,'freudian.1','freudian.2','v-japanese-denim','freudian.9'])].map(k=>refs.get(k)).filter(t=>t?.album);
   $('#pairResults').innerHTML=list.length?list.map(t=>`<button class="result-row" data-action="matchLocal" data-id="${i}" data-ref="${t.id}">
     ${image(t.album)}<span><strong>${esc(displayName(t))}</strong><small>${esc(t.artist.name+' · '+t.album.name)}</small></span>
     ${icon(t===pairedSong(i)?'check':'link',17)}</button>`).join(''):empty('没有找到曲目','换个歌名、音乐人或专辑名试试。');
@@ -684,4 +717,113 @@ function pairDialog(i) {
     <div class="results" id="pairResults"></div>
     ${song?`<button class="underlink" data-action="matchLocal" data-id="${i}" data-ref="">取消关联</button>`:''}`,'wide-dialog','#localQuery');
   showPairings(i,'');
+}
+
+function batchDialog() {
+  const {free,matches}=batchCandidates();
+  const title='按文件名匹配';
+  if(!matches.length) {
+    openDialog(title,`<p>这批文件里没有能唯一对应的曲目。碰到重名、多个版本或同一首歌的多个文件时，请点队列里的「关联曲目」手动选。</p>
+      <p class="fine">只比较文件名，如 Daniel Caesar - Best Part.mp3。文件和文件名都留在本机。</p>
+      <div class="actions"><button class="btn" data-action="close">回到队列</button></div>`);
+    return;
+  }
+  openDialog(title,`<p>${free} 个待关联文件里有 ${matches.length} 个匹配。请核对版本，取消勾选不合适的曲目。</p>
+    <p class="fine">只比较本机文件名，不识别录音内容。已有的关联会保留，刷新后需要重新选择文件。</p>
+    <div class="results matches">${matches.map(({song,file},i)=>`
+      <label class="result-row">
+        <input type="checkbox" name="bind" value="${i}" checked>
+        ${image(song.album)}<span>
+          <strong>${esc(displayName(song))}</strong>
+          <small>${esc(song.artist.name+' · '+song.album.name)}</small>
+          <small class="filename">${esc(file.name)}</small>
+        </span>
+      </label>`).join('')}</div>
+    <div class="actions">
+      <button class="btn" id="applyBatch">关联所选</button>
+      <button class="text-link" data-action="close">取消</button>
+    </div>`,'wide-dialog');
+  const list=$('.matches'), save=$('#applyBatch');
+  const checked=()=>[...list.querySelectorAll('input:checked')].map(item=>matches[Number(item.value)]);
+  const update=()=>{
+    const n=checked().length;
+    save.disabled=!n;
+    save.textContent='关联所选 · '+n;
+  };
+  list.onchange=update;
+  save.onclick=()=>{
+    try {
+      const rows=checked();
+      applyBatch(rows);
+      closeDialog();
+      notify('已关联 '+rows.length+' 首，刷新后需重新选择文件。');
+    } catch (err) { alertUser(err.message); }
+  };
+  update();
+}
+
+function imageActions(canvas,save,name) {
+  const frame=save.parentElement;
+  frame.querySelector('.send-image')?.remove();
+  save.disabled=true;
+  canvas.toBlob(blob=>{
+    if (!canvas.isConnected) return;
+    if (!blob) {save.textContent='生成失败，请重试';return;}
+    save.onclick=()=>download(blob,name);
+    save.textContent=save.id==='saveMonth'?'保存月历':'保存海报';
+    save.disabled=false;
+    if (!navigator.share||!navigator.canShare) return;
+    const file=new File([blob],name,{type:'image/png'});
+    if(!navigator.canShare({files:[file]}))return;
+    const button=document.createElement('button');
+    button.className='text-link send-image';
+    button.innerHTML=icon('share',17)+'发送图片';
+    button.onclick=async()=>{
+      try {await navigator.share({files:[file]});}
+      catch (err) {
+        if(err.name!=='AbortError'&&canvas.isConnected)alertUser('暂时无法发送图片，请试试保存到本机。');
+      }
+    };
+    frame.append(button);
+  });
+}
+
+function calendarDialog() {
+  const model=monthFor(shelf.logs,notebook.month);
+  if(!model.entries.length){notify('这个月还没有听记。');return;}
+  const data=monthPrint(model);
+  openDialog('月历海报',`<div id="preview" aria-live="polite"></div>
+    <div class="options" id="paperOptions">
+      <button class="choice" id="lightPrint">奶油白</button>
+      <button class="choice" id="darkPrint">夜幕紫</button>
+    </div>
+    <p class="fine">每个有听记的日子取一张封面。图片包含日期和统计，不含听记正文、星级或时间标记。</p>
+    <div class="actions"><button class="btn" id="saveMonth" disabled>生成中…</button></div>`,'share-modal calendar-print');
+  const preview=$('#preview'),save=$('#saveMonth');
+  const light=$('#lightPrint'),dark=$('#darkPrint');
+  let version=0;
+  async function renderPaper(night) {
+    const turn=++version;
+    light.setAttribute('aria-pressed',String(!night));
+    dark.setAttribute('aria-pressed',String(night));
+    save.disabled=true;
+    save.textContent='生成中…';
+    preview.replaceChildren();
+    save.parentElement.querySelector('.send-image')?.remove();
+    dialog.querySelector('.dialog-message').textContent='';
+    try {
+      const {drawCalendar}=await import('./poster.js');
+      const canvas=await drawCalendar(data,night);
+      if(!preview.isConnected||version!==turn)return;
+      preview.replaceChildren(canvas);
+      imageActions(canvas,save,'DanStudio-'+data.month+(night?'-Night':'')+'.png');
+    } catch {
+      if(!preview.isConnected||version!==turn)return;
+      save.textContent='暂时无法生成';
+      alertUser('封面未能全部加载。请检查网络或更新离线唱片库，然后点纸色重试。');
+    }
+  }
+  light.onclick=()=>renderPaper(false);
+  dark.onclick=()=>renderPaper(true);
+  renderPaper(document.documentElement.dataset.theme==='night');
 }

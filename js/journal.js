@@ -70,8 +70,12 @@ function monthGrid(model) {
     <div class="minute-report"><strong>${dates.size} 天 · ${entries.length} 篇听记 · ${artists} 组音乐人</strong>
       <small>点封面查看当天记录，再点一次回到整月。</small>
     </div>
-    ${tracks.length?`<button class="btn outlined" data-action="monthTape">${icon('tape',17)}把本月单曲存为歌单</button>
-      <small>按听记日期从近到远，取${tracks.length>40?'最近 ':''}${Math.min(40,tracks.length)} 首不同单曲。专辑听记不计入。</small>`:''}
+    <div class="calendar-actions">
+      <button class="btn" data-action="monthPoster">${icon('download',17)}月历海报</button>
+      ${tracks.length?`<button class="btn outlined" data-action="monthTape">${icon('tape',17)}本月歌单</button>`:''}
+    </div>
+    ${tracks.length?`
+      <small>存为歌单时，按日期从近到远取${tracks.length>40?'最近 ':''}${Math.min(40,tracks.length)} 首不同单曲。专辑听记不计入。</small>`:''}
   </div>`;
 }
 function area() {
@@ -109,4 +113,13 @@ export function journal(logCard) {
       <input type="search" id="logQuery" value="${esc(query)}" maxlength="100" autocomplete="off" placeholder="搜听记、歌名、音乐人或日期" aria-label="搜索听记">
     </label><div id="matchingLogs">${journalResults(logCard)}</div></div>
   </div>`;
+}
+
+// The printer only receives covers and totals. No note, rating, cue or local ID.
+export function monthPrint(model) {
+  const days=[...model.dates].map(([date,logs])=>({
+    day:Number(date.slice(-2)), cover:coverOf(refs.get(logs[0].ref)).id,
+  }));
+  return {month:model.active, count:model.count, pad:model.pad, days,
+    notes:model.entries.length, artists:model.artists};
 }

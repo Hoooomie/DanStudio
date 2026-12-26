@@ -167,13 +167,48 @@ export function randomPick(records, except) {
   return rest.length ? rest[Math.floor(Math.random()*rest.length)] : records[0];
 }
 export function asSongs(keys) { return keys.map(k=>refs.get(k)).filter(x=>x?.album); }
+// Stable release codes for dense QR posters. Only append to this list; old
+// links must keep their meaning when the catalog is sorted or extended.
+const releaseCodes=('birds praise pilgrim freudian casestudy neverenough spergy orange blonde ctrl sos process lahai '+
+  'isolation redmoon sonder wasteland larger taketime giveortake beloved rose mother heaven gold apollo gemini her '+
+  'back ego hive fin broken alpha cyan v-japanese-denim v-wont-live-here v-who-hurt-you v-waiting-in-vain').split(' ');
+const codes='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function shortKey(id) {
+  const song=refs.get(id);
+  if(!song?.album)return '';
+  const album=codes[releaseCodes.indexOf(song.album.id)];
+  const slot=codes[song.single?0:song.n];
+  return album&&slot?album+slot:'';
+}
+function fullKey(pair) {
+  const id=releaseCodes[codes.indexOf(pair[0])];
+  const slot=codes.indexOf(pair[1]);
+  if(!id || slot<0)return '';
+  return slot?id+'.'+slot:id;
+}
 export function tapeLink(tape) {
-  const params = new URLSearchParams({name:tape.name, songs:tape.songs.join(',')});
-  return '#/tape?'+params.toString();
+  const plain = '#/tape?'+new URLSearchParams({name:tape.name, songs:tape.songs.join(',')});
+  if(plain.length<=183) return plain;
+  const keys=tape.songs.map(shortKey);
+  if (keys.includes('')) return plain;
+  // UTF-8 keeps long Chinese titles within the QR space without any URL shortener.
+  const title=btoa(String.fromCharCode(...new TextEncoder().encode(tape.name)))
+    .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  return '#/tape?v=1&n='+title+'&s='+keys.join('');
 }
 export function readTape(params) {
-  const songs = params.get('songs')?.split(',') || [];
-  const name = params.get('name')?.trim();
+  let songs = params.get('songs')?.split(',') || [];
+  let name = params.get('name')?.trim();
+  if(params.has('v')) {
+    const keys=params.get('s')||'', title=params.get('n')||'';
+    if (params.get('v')!=='1'||name||songs.length||!/^[a-zA-Z0-9_-]{2,80}$/.test(keys)||keys.length%2||
+      !/^[a-zA-Z0-9_-]{1,200}$/.test(title)) return null;
+    try {
+      const bytes=atob(title.replaceAll('-','+').replaceAll('_','/'));
+      name=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bytes,c=>c.charCodeAt(0))).trim();
+      songs=keys.match(/../g).map(fullKey);
+    } catch {return null;}
+  }
   if (!name || name.length>50 || !songs.length || songs.length>40 || new Set(songs).size!==songs.length ||
       songs.some(key=>!refs.get(key)?.album)) return null;
   return {name,songs};

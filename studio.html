@@ -9,6 +9,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="modulepreload" href="./js/releases.js">
+  <link rel="modulepreload" href="./js/data.js">
+  <link rel="modulepreload" href="./js/guide.js">
+  <link rel="modulepreload" href="./js/catalog.js">
+  <link rel="modulepreload" href="./js/audioEngine.js">
   <link rel="stylesheet" href="./css/fonts.css" />
   <link rel="stylesheet" href="./css/styles.css" />
   <script>try{if(localStorage.getItem('danstudio:theme')==='night')document.documentElement.dataset.theme='night'}catch{}</script>
@@ -231,6 +236,20 @@
     </footer>
   </div>
 
-  <script type="module" src="./js/app.js"></script>
+  <section class="boot-retry" id="retryLoad" role="alert" hidden>
+    <strong>唱片资料还没载入</strong>
+    <p>请检查网络后重试。重新加载会保留已保存的听记和歌单。</p>
+    <button type="button" onclick="location.reload()">重新加载</button>
+  </section>
+  <script type="module" id="appModule" src="./js/app.js"></script>
+  <script>
+    {
+      const entry=document.getElementById('appModule');
+      const retry=document.getElementById('retryLoad');
+      const timeout=setTimeout(()=>{retry.hidden=false;},12000);
+      entry.addEventListener('error',()=>{clearTimeout(timeout);retry.hidden=false;});
+      entry.addEventListener('load',()=>{clearTimeout(timeout);retry.hidden=true;});
+    }
+  </script>
 </body>
 </html>

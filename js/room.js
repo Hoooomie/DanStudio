@@ -1,12 +1,16 @@
 import { duration, refs, displayName, pathOf } from './catalog.js';
 import { icon, iconBtn, esc, two, image } from './ui.js';
+import { suggestFiles } from './matching.js';
+import { cueLabel, validCue, validGap, fitsCue } from './cues.js';
 import { tone, presets, bands, scenes, levels, startEngine, stopBed, startBed, measure } from './sound.js';
 
 const $=s=>document.querySelector(s);
 const audio=$('#localAudio'), files=$('#audioInput'), player=$('#player');
 const queue=[];
 const bindings=new WeakMap();
-let targetId='',sequence=null;
+const unusable=new WeakMap();
+let selection=0;
+let targetId='',sequence=null,targetCue=null,pendingCue=null;
 let index=-1, url='', request=0, peaks=null, status='', start=null, end=null, rate=1;
 let frame=0, interval=null, sleepAt=0, sleepCheck=null;
 let notify=()=>{}, analyser=null, canProcess=true;
@@ -14,7 +18,9 @@ const file=()=>queue[index];
 export const fileFor=i=>queue[i];
 export const pairedSong=i=>refs.get(bindings.get(queue[i]));
 const localIndex=id=>queue.findIndex(f=>bindings.get(f)===id);
-const order=()=>sequence||queue;
+// Keep the requested song IDs. Resolving them again includes files paired mid-playback.
+const order=()=>sequence?playable(sequence):queue;
+const sameOrder=ids=>sequence?.length===ids.length && sequence.every((id,i)=>id===ids[i]);
 const position=()=>order().indexOf(file());
 const playable=ids=>ids.map(id=>queue[localIndex(id)]).filter(Boolean);
 const stepTrack=(delta,cycle=false)=>{
@@ -121,6 +127,7 @@ export function roomPage() {
             <button data-action="chooseAudio" class="text-link">${icon('plus',16)}添加</button>
             <button data-action="clearAudio" class="underlink">清空</button></div></div>
           <p class="fine">关联曲目后，可以从歌曲页或歌单播放本机文件。关联只在本标签页保留。</p>
+          <button id="pairBatch" data-action="batchLocal" class="choice">${icon('link',16)}按文件名匹配</button>
           <div id="queueMode"></div><ol class="queue" id="queue">${queueRows()}</ol>
         </section>
       </div>
@@ -206,6 +213,7 @@ function updateControls() {
   if($('#fileStatus')) $('#fileStatus').textContent=status;
   if($('#queue')) {
     $('#queue').innerHTML=queueRows();
+    $('#pairBatch').hidden=!queue.some(f=>!bindings.has(f));
     $('#queueMode').innerHTML=sequence?'<p class="fine">仅播放已关联的曲目。<button class="underlink" data-action="queueAll">恢复完整队列</button></p>':'';
   }
   if($('#scenes')) $('#scenes').innerHTML=bedButtons();
@@ -273,8 +281,9 @@ function play() {
   });
 }
 
-function choose(n,auto) {
+function choose(n,auto,cue=null) {
   request++;
+  pendingCue=cue;
   audio.pause();
   if(url) {
     audio.removeAttribute('src');audio.load();
@@ -313,6 +322,11 @@ audio.addEventListener('loadedmetadata',()=>{
   if(!file()||url!==audio.currentSrc)return;
   const token=request;
   currentTime();
+  if(pendingCue) {
+    const cue=pendingCue;
+    pendingCue=null;
+    playCue(cue);
+  }
   if(!canProcess){setStatus('基础播放模式');return;}
   setStatus('分析波形…');
   measure(file(),length(),values=>{
@@ -323,6 +337,8 @@ audio.addEventListener('loadedmetadata',()=>{
 });
 audio.addEventListener('error',()=>{
   if(!url||!audio.error||!file())return;
+  unusable.set(file(),0);
+  pendingCue=null;
   setStatus('无法解码，请换一个文件');
   notify(status);
   updateControls();
@@ -445,7 +461,7 @@ export function soundAction(button,message,confirm) {
   const keyboard=button.matches(':focus-visible');
   switch(action) {
     case 'chooseAudio':files.click();break;
-    case 'selectLocal':targetId=id;$('#pairInput').click();break;
+    case 'selectLocal':selection++;targetId=id;targetCue=null;$('#pairInput').click();break;
     case 'playBound':{
       const assigned=localIndex(id);
       if(assigned===index){if(audio.paused)play();else audio.pause();}
@@ -453,11 +469,11 @@ export function soundAction(button,message,confirm) {
       break;
     }
     case 'playSequence':{
-      const selected=playable(button.closest('[data-local-songs]').dataset.localSongs.split(','));
+      const keys=button.closest('[data-local-songs]').dataset.localSongs.split(',');
+      const selected=playable(keys);
       if(selected.length) {
-        const same=sequence?.length===selected.length&&sequence.every((f,i)=>f===selected[i]);
-        if(same){if(audio.paused)play();else audio.pause();}
-        else {sequence=selected;audio.loop=false;choose(queue.indexOf(selected[0]),true);}
+        if(sameOrder(keys)){if(audio.paused)play();else audio.pause();}
+        else {sequence=keys;audio.loop=false;choose(queue.indexOf(selected[0]),true);}
       }
       break;
     }
@@ -472,12 +488,12 @@ export function soundAction(button,message,confirm) {
       button.setAttribute('aria-pressed',String(audio.loop));
       notify(audio.loop?'已开启单曲循环':'已恢复顺序播放');break;
     case 'loopA':
-      if(!length()||length()-audio.currentTime<.25) {notify('请在结束前至少 0.25 秒选择起点。');break;}
+      if(!length()||!validGap(audio.currentTime,length())) {notify('请在结束前至少 0.25 秒选择起点。');break;}
       start=audio.currentTime;end=null;audio.loop=false;
       $('[data-action=repeatLocal]').setAttribute('aria-pressed','false');
       updateLoop();break;
     case 'loopB':
-      if(start===null||!length()||audio.currentTime-start<.25) {notify('终点要比 A 至少晚 0.25 秒。');break;}
+      if(start===null||!length()||!validGap(start,audio.currentTime)) {notify('终点要比 A 至少晚 0.25 秒。');break;}
       end=audio.currentTime;audio.currentTime=start;updateLoop();currentTime();
       if(audio.paused)play();break;
     case 'loopOff':start=end=null;updateLoop();break;
@@ -529,10 +545,21 @@ export function pauseForExternal() {
   return hadFiles;
 }
 
+export function batchCandidates() {
+  return suggestFiles(queue.map((file,index)=>({file,index,song:pairedSong(index)})));
+}
+export function applyBatch(matches) {
+  if (!matches.length) throw new Error('请先勾选要关联的文件。');
+  for (const row of matches) {
+    if (queue[row.index]!==row.file || pairedSong(row.index) || localIndex(row.song.id)>=0)
+      throw new Error('队列有变化，请重新匹配。');
+  }
+  for (const row of matches) bindings.set(row.file,row.song.id);
+  refreshDeck();
+}
 export function pairSong(i,id) {
   const f=queue[i];
   if(!f)throw new Error('文件已移出队列。');
-  sequence=null;
   if(!id)bindings.delete(f);
   else {
     const song=refs.get(id);
@@ -541,9 +568,11 @@ export function pairSong(i,id) {
     if(other>=0&&other!==i)throw new Error('这首歌已关联其他文件。请先取消之前的关联。');
     bindings.set(f,id);
   }
+  if(sequence&&!order().includes(file()))sequence=null;
   refreshDeck();
 }
 function updateLocalButtons() {
+  refreshCues();
   document.querySelectorAll('[data-local-songs]').forEach(slot=>{
     const keys=slot.dataset.localSongs.split(',').filter(Boolean);
     const tracks=playable(keys);
@@ -559,14 +588,41 @@ function updateLocalButtons() {
           <a href="#/room" class="text-link">听音室 ${icon('right',16)}</a>`;
       }
     } else if (tracks.length) {
-      const active=!audio.paused&&sequence?.length===tracks.length&&sequence.every((f,i)=>f===tracks[i]);
+      const active=!audio.paused&&sameOrder(keys);
       content=`<button class="text-link" data-action="playSequence">${icon(active?'pause':'play',17)}${active?'暂停本机歌单':'按顺序播放已关联的 '+tracks.length+' 首'}</button>
         <a class="underlink" href="#/room">去听音室管理</a>`;
     }
     if(content!==slot.innerHTML)slot.innerHTML=content;
   });
 }
-$('#pairInput').addEventListener('change',()=>{
+function needsNewFile(i,cue) {
+  const f=queue[i];
+  return unusable.has(f)&&!fitsCue(cue,unusable.get(f));
+}
+
+// Check the length before replacing an association. A corrupt or too-short file
+// should leave the previous choice intact and the chooser available to retry.
+function probeLength(picked) {
+  return new Promise(resolve=>{
+    const probe=document.createElement('audio');
+    const src=URL.createObjectURL(picked);
+    const timer=setTimeout(()=>done(0),12000);
+    const done=seconds=>{
+      clearTimeout(timer);
+      probe.onerror=probe.onloadedmetadata=null;
+      probe.removeAttribute('src');
+      probe.load();
+      URL.revokeObjectURL(src);
+      resolve(Number.isFinite(seconds)?seconds:0);
+    };
+    probe.preload='metadata';
+    probe.onloadedmetadata=()=>done(probe.duration);
+    probe.onerror=()=>done(0);
+    probe.src=src;
+  });
+}
+
+$('#pairInput').addEventListener('change',async()=>{
   const input=$('#pairInput');
   const picked=input.files[0];
   input.value='';
@@ -574,13 +630,76 @@ $('#pairInput').addEventListener('change',()=>{
   if(!picked.size||!(picked.type.startsWith('audio/')||/\.(mp3|wav|ogg|flac|m4a|aac|webm|aiff?|opus)$/i.test(picked.name))) {
     notify('请选择浏览器支持的音频文件。');return;
   }
-  sequence=null;
-  const previous=localIndex(targetId);
+  const cue=targetCue, id=targetId;
+  targetCue=null;
+  if(cue||localIndex(id)>=0) {
+    const token=request, generation=++selection;
+    ensure();
+    const seconds=await probeLength(picked);
+    if(generation!==selection||request!==token)return;
+    if(!seconds){notify('无法解码，请重新选择可播放的文件。');return;}
+    if(cue&&!fitsCue(cue,seconds)) {
+      notify('标记超出了这个文件的长度。请重选文件或编辑听记。');
+      return;
+    }
+  }
+  const previous=localIndex(id);
   if(previous<0&&queue.length>=200){notify('队列已有 200 首，请先在听音室移除一些文件。');return;}
   const i=previous<0?queue.length:previous;
   queue[i]=picked;
-  bindings.set(picked,targetId);
+  bindings.set(picked,id);
+  sequence=null;
   audio.loop=false;
-  choose(i,true);
-  notify('仅在当前标签页关联《'+refs.get(targetId).name+'》');
+  choose(i,!cue,cue);
+  if(!cue)notify('仅在当前标签页关联《'+refs.get(id).name+'》');
 });
+
+export function refreshCues() {
+  for(const slot of document.querySelectorAll('[data-cue-ref]')) {
+    const prompt=slot.querySelector('.cue-prompt');
+    const i=localIndex(slot.dataset.cueRef);
+    const cue={at:Number(slot.dataset.cueAt),end:slot.dataset.cueEnd?Number(slot.dataset.cueEnd):null};
+    const label=i<0?'选文件回听':needsNewFile(i,cue)?'换文件回听':'回听';
+    if(prompt.textContent!==label)prompt.textContent=label;
+  }
+}
+
+export function momentOf(id) {
+  if(!length()||audio.error||audio.ended||pairedSong(index)?.id!==id)return null;
+  const cue=looped()?{at:start,end}:{at:audio.currentTime,end:null};
+  return validCue(cue)?cue:null;
+}
+
+function playCue(cue) {
+  if(!fitsCue(cue,length())) {
+    audio.pause();
+    start=end=null;
+    audio.loop=false;
+    unusable.set(file(),length());
+    refreshDeck();
+    notify('标记超出了这个文件的长度。可点「换文件回听」，也可编辑听记。');
+    return;
+  }
+  audio.loop=false;
+  start=cue.end===null?null:cue.at;
+  end=cue.end===null?null:Math.min(length(),cue.end);
+  audio.currentTime=cue.at;
+  play();
+  refreshDeck();
+  notify((end===null?'从这里回听 · ':'循环回听 · ')+cueLabel(cue));
+}
+
+export function revisit(log,message) {
+  notify=message;
+  const i=localIndex(log.ref);
+  if(i<0||needsNewFile(i,log.cue)) {
+    selection++;
+    targetId=log.ref;
+    targetCue=log.cue;
+    $('#pairInput').click();
+  } else {
+    sequence=null;
+    if(i===index&&length()&&!audio.error) playCue(log.cue);
+    else choose(i,false,log.cue);
+  }
+}
