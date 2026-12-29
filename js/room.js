@@ -132,8 +132,8 @@ export function roomPage() {
         </section>
       </div>
       <div>
-        <section class="scenes well">
-          <div class="section-head"><h2>留一点背景声</h2>${icon('spark',22,true)}</div>
+        <section class="scenes">
+          <div class="section-head"><h2>留一点背景声</h2></div>
           <p>点一下就能听。也可以放在自己的录音下面。</p>
           <div id="scenes">${bedButtons()}</div>
           <label class="band">背景声<input type="range" min="0" max="100" value="${tone.texture}" id="texture"><output for="texture">${tone.texture}%</output></label>
@@ -170,14 +170,14 @@ function paint() {
 }
 function currentTime() {
   const progress=length()?Math.max(0,Math.min(1,audio.currentTime/length())):0;
-  player.style.setProperty('--position',progress*100+'%');
+  player.style.setProperty('--played',progress);
   const seek=$('#seek');
   if(!seek)return;
   seek.disabled=!length();
   seek.max=length();
   seek.value=audio.currentTime;
   seek.setAttribute('aria-valuetext',duration(audio.currentTime)+' / '+duration(length()));
-  $('#needle').style.left=progress*100+'%';
+  $('#needle').style.setProperty('--playhead',progress*100+'%');
   $('#total').textContent=duration(length());
   $('#elapsed').textContent=duration(audio.currentTime);
 }

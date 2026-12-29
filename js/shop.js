@@ -1,12 +1,13 @@
 import {
-  albums, refs, routes, routeById, artistById, displayName, pathOf, coverOf, search, randomPick, tapeLink, readTape,
+  albums, refs, routes, routeById, artistById, displayName, pathOf, coverOf, inStudio, search, randomPick, tapeLink, readTape,
 } from './catalog.js';
 import {
   shelf, change, toggle, today, saveLog, saveTape, newId, validateShelf, mergeShelves, listenForUpdates,
 } from './shelf.js';
-import { icon, iconBtn, image, esc, savedBtn, empty } from './ui.js';
+import { icon, iconBtn, image, esc, savedBtn, empty, recordArt } from './ui.js';
+import { bindCounter, revealPick, exchange, jacketOrigin, landJacket, restock, rewind, confirmMark } from './motion.js';
 import {
-  masthead, picks, home, hero, shelfStrip, catalog, artistPage, albumPage, songPage, routesPage,
+  masthead, picks, home, pickText, shelfStrip, catalog, artistPage, albumPage, songPage, routesPage,
   routePage, collectionPage, tapePage, vaultPage, aboutPage, notFound, searchResults, logCard,
 } from './views.js';
 import { roomPage, attachRoom, soundAction, leaveRoom, hasLocalQueue, pauseForExternal, fileFor, pairSong, pairedSong, batchCandidates, applyBatch, momentOf, revisit, refreshCues } from './room.js';
@@ -26,6 +27,7 @@ function roll(options) {
   if(session.tracks.map(t=>t.id).join(',')===next.tracks.map(t=>t.id).join(','))notify('已经是这组条件下的歌单。可以取消保留，或调整时长。');
   remember(mixes,historyKey,next);
   refresh();
+  rewind();
 }
 const $ = selector => document.querySelector(selector);
 const main = $('#main'), dialog = $('#overlay'), toast = $('#notice');
@@ -175,6 +177,8 @@ function render({restore=false,refresh=false}={}) {
   const action=active?.dataset.action, target=active?.dataset.id;
   const activeId=active?.id;
   parse();
+  const release=!refresh&&!restore&&(page==='album'||page==='song')&&refs.get(id);
+  const from=release && jacketOrigin(main,coverOf(release).cover);
   if (!refresh&&!toast.hidden) { toast.hidden=true;clearTimeout(toastTimer); }
   leaveRoom();
   updateHeader();
@@ -182,7 +186,7 @@ function render({restore=false,refresh=false}={}) {
   updateCrumb();
   revealChoice(main.querySelector('#moodShelf .options,.catalog-tools .options'));
   if (page==='room') attachRoom(notify);
-  if (!page) wireSwipe();
+  if (!page) bindCounter($('#spotlight'),selectPick);
   const title=(page==='artist'?artistById.get(id)?.name:refs.get(id)?.name) || routeById.get(id)?.title || names[page] || '唱片店';
   document.title=page?`${title} · DanStudio`:'DanStudio · R&B 唱片店';
   document.body.dataset.page=page||'home';
@@ -194,6 +198,7 @@ function render({restore=false,refresh=false}={}) {
   }
   window.scrollTo({top:scrollY,behavior:'instant'});
   lastPath=location.hash||'#/';
+  if (from) landJacket(main,from);
 }
 function navigate(hash,replace=false) {
   rememberScroll();
@@ -225,32 +230,43 @@ window.addEventListener('pagehide',rememberScroll);
 window.addEventListener('pageshow',e=>{if(e.persisted&&page!=='room')refresh();});
 listenForUpdates(()=>{ if (!dialog.open&&page!=='room') refresh(); });
 
-function wireSwipe() {
-  const art=$('.showcase');
-  if (!art) return;
-  let point;
-  art.addEventListener('touchstart',e=>{point=e.touches.length===1?e.touches[0]:null;},{passive:true});
-  art.addEventListener('touchend',e=>{
-    const f=e.changedTouches[0];
-    if (point && Math.abs(f.clientX-point.clientX)>55 && Math.abs(f.clientY-point.clientY)<40) {
-      if(e.cancelable)e.preventDefault();
-      selectPick(f.clientX>point.clientX?'prev':'next');
-    }
-    point=null;
-  },{passive:false});
+// Keep the original control so keyboard focus and an active pointer stay put.
+function syncSaveButton(button, item) {
+  const template=document.createElement('template');
+  template.innerHTML=savedBtn(item,button.dataset.action,button.classList.contains('icon-btn'));
+  const next=template.content.firstElementChild;
+  for (const attr of next.attributes) button.setAttribute(attr.name,attr.value);
+  button.replaceChildren(...next.childNodes);
 }
+
 function selectPick(key) {
-  const n=picks.indexOf(homeState.pick);
-  let index=key==='prev'?n-1:key==='next'?n+1:Number(key);
-  homeState.pick=picks[(index+picks.length)%picks.length];
-  const wasFocused=document.activeElement?.dataset.action==='pick';
-  $('#spotlight').outerHTML=hero(homeState.pick);
-  wireSwipe();
-  if (wasFocused) $('#spotlight [data-id="'+key+'"]')?.focus({preventScroll:true});
+  const current=picks.indexOf(homeState.pick);
+  const offset=key==='prev'?-1:key==='next'?1:Number(key)-current;
+  const index=(current+offset+picks.length)%picks.length;
+  if (index===current || !picks[index]) return;
+  const album=homeState.pick=picks[index];
+  const hero=$('#spotlight');
+  const art=hero.querySelector('.showcase');
+  hero.style.setProperty('--accent',album.accent);
+  hero.querySelector('.main-btn').href=pathOf(album);
+  const studio=hero.querySelector('.mix-link');
+  studio.hidden=!inStudio(album);
+  if (!studio.hidden) studio.setAttribute('href','./studio.html?album='+album.id);
+  syncSaveButton(hero.querySelector('.save'),album);
+  art.setAttribute('href',pathOf(album));
+  art.setAttribute('aria-label','打开 '+album.name);
+  hero.querySelectorAll('.pick-strip button').forEach((button,i)=>{
+    button.setAttribute('aria-pressed',String(i===index));
+    button.tabIndex=i===index?0:-1;
+  });
+  $('#pickStatus').textContent=album.name+'，'+album.artist.name+'，'+(index+1)+' / '+picks.length;
+  exchange(art,recordArt(album),pickText(album),Math.sign(offset));
+  revealPick(hero.querySelector('.pick-strip'));
 }
 function setFilter(key,val) {
   if (val) params.set(key,val); else params.delete(key);
   navigate('#/catalog'+(params.size?'?'+params:''),true);
+  restock(main.querySelector('.album-grid'));
 }
 
 function showSearch(last) {
@@ -285,12 +301,8 @@ function updateSave(button,key,ref) {
   if (page==='collection' && (id||'likes')===key) refresh();
   else {
     for (const btn of document.querySelectorAll(`[data-action="${key}"][data-id="${ref}"]`)) {
-      const focused=btn===document.activeElement;
-      const wrapper=document.createElement('div');
-      wrapper.innerHTML=savedBtn(refs.get(ref),key,btn.classList.contains('icon-btn'));
-      const replacement=wrapper.firstElementChild;
-      btn.replaceWith(replacement);
-      if (focused) replacement.focus({preventScroll:true});
+      syncSaveButton(btn,refs.get(ref));
+      if (chosen) confirmMark(btn);
     }
   }
 }
@@ -509,6 +521,7 @@ function actionFor(button) {
       homeState.mood=key;
       $('#moodShelf').outerHTML=shelfStrip(key);
       revealChoice($('#moodShelf .options'));
+      restock($('#moodShelf .album-grid'));
       $('#moodShelf [aria-pressed=true]').focus({preventScroll:true});
       break;
     case 'filter':setFilter('mood',key);break;
@@ -522,6 +535,7 @@ function actionFor(button) {
     case 'checked':{
       const added=toggle('checked',key);
       refresh();
+      if (added) confirmMark(document.activeElement);
       const finished=routeById.get(id).songs.every(t=>shelf.checked.includes(id+'/'+t.id));
       notify(finished?'这一程听完了！可以把它存为自己的歌单。':added?'已记下这一站':'已取消标记');
       break;

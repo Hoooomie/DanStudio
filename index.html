@@ -20,17 +20,25 @@
   <link rel="stylesheet" href="./css/fonts.css">
   <link rel="stylesheet" href="./css/shop.css">
   <link rel="stylesheet" href="./css/room.css">
+  <link rel="stylesheet" href="./css/counter.css">
   <link rel="preload" href="./covers/freudian.jpg" as="image">
   <script>try{if(localStorage.getItem('danstudio:theme')==='night')document.documentElement.dataset.theme='night'}catch{}</script>
 
 </head>
 <body>
   <a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">跳至内容</a>
-  <div class="paper" aria-hidden="true"></div>
   <header id="header" class="masthead"></header>
   <main id="main" tabindex="-1" class="wrap">
     <div class="loading"><img src="./favicon.svg" width="60" height="60" alt="">DanStudio</div>
-    <noscript>请启用 JavaScript 来浏览唱片和保存听记。</noscript>
+    <noscript>
+      <section class="release-head block first">
+        <img class="album-main-art" src="./covers/freudian.jpg" alt="Freudian 唱片封面" width="600" height="600">
+        <div><h1>Freudian</h1><p>Daniel Caesar</p>
+          <p class="intro">从《Get You》的双人对唱出发，顺着吉他和层层叠起的和声，听一段感情慢慢展开。</p>
+          <p>启用 JavaScript 即可翻唱片、做歌单和保存听记。</p>
+        </div>
+      </section>
+    </noscript>
   </main>
   <footer class="wrap colophon">
     <a class="wordmark" href="#/"><img src="./favicon.svg" width="35" height="35" alt="">DanStudio</a>
@@ -39,7 +47,7 @@
       <a href="#/vault">单曲与未收录</a>
       <button data-action="offline">离线唱片库</button>
       <a href="#/about">资料与隐私</a>
-      <button data-action="top">回到顶部 ↑</button>
+      <button data-action="top">回到顶部</button>
     </div>
   </footer>
   <aside id="player" hidden aria-label="正在播放"></aside>

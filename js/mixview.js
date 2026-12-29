@@ -14,7 +14,7 @@ function cassette(session) {
       <div class="cassette-label">
         <div class="hand-title"><b>${side}</b> <span>${moods[mood]||'随心听'}　${duration(full)}</span></div>
         <div class="ribbon"><i></i><span></span><i></i></div>
-        <div class="tape-foot">DanStudio <small>${tracks.length} TRACKS</small><strong>C-${minutes}</strong></div>
+        <div class="tape-foot">DanStudio <small>${tracks.length} tracks</small><strong>C-${minutes}</strong></div>
       </div>
       <div class="cassette-base"><i></i><i></i><i></i><i></i></div>
     </div></div>`;
@@ -53,7 +53,7 @@ export function composer(session) {
     </section>
     <section class="block mix-result">
       <div class="section-head">
-        <div><h2>${tracks.length} 首 · ${duration(total)}</h2>
+        <div><h2>${tracks.length} 首，${duration(total)}</h2>
           <small role="status">${minutes*60===total?'刚好 '+minutes+' 分钟':minutes+' 分钟内还剩 '+duration(minutes*60-total)}${pins.length?' · 保留 '+pins.length+' 首':''}${chosen?' · 来自想听 '+chosen+' 首':''}</small>
         </div>
         <div class="actions">

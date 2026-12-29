@@ -1,3 +1,13 @@
+/* Hallmark · v2.0.0 · shape: app screen · genre: atmospheric · theme: DanStudio (pinned) · redesign: polish · posture: restrained · signature: a jacket sliding off the record on a sunlit counter */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: R, competing button outlines. Keep the sleeve in focus with typographic selectors and one solid action. */
+
+:root {
+  --boot-paper: #fff8eb;
+  --boot-sun: #ffe9b8;
+  --boot-ink: #482719;
+  --boot-walnut: #502a19;
+  --boot-type: "Comic Sans MS","Comic Neue","Microsoft YaHei",sans-serif;
+}
 @font-face {
   font-family: "Comic Neue";
   font-style: normal;
@@ -29,11 +39,11 @@
   justify-items:center;
   align-content:center;
   gap:16px;
-  color:#482719;
+  color:var(--boot-ink);
   padding:24px;
   text-align:center;
-  background:radial-gradient(ellipse at 50% 33%,#ffe9b8,#fff8eb 60%);
-  font:16px/1.8 "Comic Sans MS","Comic Neue","Microsoft YaHei",sans-serif;
+  background:radial-gradient(ellipse at 50% 33%,var(--boot-sun),var(--boot-paper) 60%);
+  font:16px/1.8 var(--boot-type);
 }
 .boot-retry strong { font-size:24px; }
 .boot-retry button {
@@ -41,8 +51,8 @@
   border:0;
   border-radius:30px;
   padding:12px 26px;
-  color:#fff8eb;
-  background:#502a19;
+  color:var(--boot-paper);
+  background:var(--boot-walnut);
   font-weight:700;
   cursor:pointer;
 }

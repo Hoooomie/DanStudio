@@ -1,4 +1,4 @@
-import { refs, displayName, coverOf, pathOf, duration, timeLabel, moods, studioLink } from './catalog.js';
+import { refs, displayName, coverOf, pathOf, duration, moods, studioLink } from './catalog.js';
 import { shelf, progress } from './shelf.js';
 
 const paths = {
@@ -96,24 +96,44 @@ export function songLine(track,opts={}) {
       `<a href="${esc(track.url)}" target="_blank" rel="noopener noreferrer" class="icon-btn platform" title="在 ${sourceLabel(track)} 打开" aria-label="到音乐平台听 ${esc(displayName(track))}">${icon('open',18)}</a>`)}
     </div></div>`;
 }
-export function recordArt(a,{side=false}={}) {
+// Link only tracks that actually belong to this pressing. Keep the original notes intact.
+export function guideText(album) {
+  return album.summary.split(/(《[^》]+》)/g).map(part=>{
+    const song=album.tracks.find(t=>part==='《'+t.name+'》');
+    return song?`<a class="song-mention" href="${pathOf(song)}">${esc(part)}</a>`:esc(part);
+  }).join('');
+}
+
+export function recordArt(a) {
   return `<div class="record-art" style="--accent:${a.accent}">
-    <div class="vinyl" aria-hidden="true"><div class="label"><i></i><span>DanStudio</span><small>${a.year}</small></div></div>
-    <div class="cover-object">${image(a,'sleeve',false)}${side?`<span class="side-seal">B</span>`:''}</div>
+    <div class="pressing">
+      <div class="disc-slot" aria-hidden="true">
+        <div class="vinyl">
+          <div class="label"><span>DanStudio</span><i></i><small>${a.year}</small></div>
+        </div>
+      </div>
+      <div class="cover-object">${image(a,'sleeve',false)}</div>
+    </div>
   </div>`;
 }
+
 export function routeCard(r,index) {
   const {count}=progress(r);
+  const art=[...new Set(r.songs.map(t=>t.album))].slice(0,4);
   return `<a href="#/route/${r.id}" class="route-card" style="--ticket:${r.color}">
+    <span class="route-art" aria-hidden="true">${art.map(a=>image(a)).join('')}</span>
     <div class="ticket-main">
-      <div class="route-meta"><span>Vol. ${two(index+1)}</span>${r.label}</div>
       <h3>${r.title}</h3>
-      <div class="route-art">${r.songs.slice(0,4).map(t=>image(t.album)).join('')}</div>
-      <div class="ticket-bottom">${count?`已听 ${count} / ${r.songs.length}`:`${r.songs.length} 首`} · ${timeLabel(r.seconds)} ${icon('right')}</div>
+      <div class="route-meta"><span>Vol. ${two(index+1)}</span><span>${r.label}</span></div>
     </div>
-    <span class="stub" aria-hidden="true">${icon('tape',26)}<i></i><small>DS ${two(index+1)}</small></span>
+    <p class="route-note">${esc(r.intro)}</p>
+    <span class="ticket-time"><strong>${duration(r.seconds)}</strong>
+      <small>${count?`已听 ${count} / ${r.songs.length}`:`${r.songs.length} 首`}</small>
+    </span>
+    ${icon('right',22)}
   </a>`;
 }
+
 export function sourceLabel(item) { return coverOf(item).source!==coverOf(item).url?'SoundCloud':'Apple Music'; }
 export function logButton(item) {
   return `<button class="btn outlined" data-action="log" data-id="${item.id}">${icon('edit',17)}写听记</button>`;

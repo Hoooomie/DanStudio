@@ -102,8 +102,10 @@ function titleBlock(g,text,x,baseline,w,max) {
   }
 }
 function code(g,url,x,y,area,ratio) {
-  // A lower-density grid keeps four or more pixels per module on long playlist posters.
-  const qr=qrcode(0,url.length>280?'L':'M');
+  // The 284 px square can fit Q correction up to 177 bytes at 4 px per module.
+  // Use the less dense grid for longer links, especially 40-track playlists.
+  const level=url.length>280 ? 'L' : url.length>152 && url.length<=177 ? 'Q' : 'M';
+  const qr=qrcode(0,level);
   qr.addData(url,'Byte');qr.make();
   const n=qr.getModuleCount();
   const unit=Math.floor(ratio*area/(n+8));
@@ -116,7 +118,9 @@ function code(g,url,x,y,area,ratio) {
 
 export async function drawPoster({ref,route,tape,url}) {
   const canvas=document.createElement('canvas');
-  const wideCode=!!tape&&url.length>175;
+  // Above 152 bytes a medium-correction QR needs at least 53 modules.
+  // Use the wider space before its squares would shrink to three pixels.
+  const wideCode=!!tape&&url.length>152;
   const dense=wideCode&&url.length>230;
   const ratio=url.length>380?2:1;
   canvas.width=1080*ratio;canvas.height=1350*ratio;

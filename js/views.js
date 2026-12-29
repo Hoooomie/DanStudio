@@ -5,7 +5,7 @@ import {
 import { shelf, progress, temporary } from './shelf.js';
 import {
   icon, iconBtn, image, esc, two, ext, heading, empty, back, savedBtn, albumCard, albumGrid,
-  songLine, recordArt, routeCard, logButton, moodTags, tapeArt, toStudio, sourceLabel,
+  songLine, recordArt, guideText, routeCard, logButton, moodTags, tapeArt, toStudio, sourceLabel,
 } from './ui.js';
 
 import { journal } from './journal.js';
@@ -39,26 +39,40 @@ export const moodBar=(current,action='shelfMood') =>
 const shareBtn=(id,what='')=>iconBtn('share',id,'分享'+what,'share');
 const shuffleButton=(action='random',label='抽一张')=>`<button class="text-link" data-action="${action}">${icon('shuffle',18)}${label}</button>`;
 
-export function hero(album) {
+export function pickText(album) {
+  return `<div class="pick-copy"><h1 class="hero-title ${album.name.length>12?'long':album.name.length>8?'mid':''}">${esc(album.name)}</h1>
+    <div class="credits">
+      <a class="hero-artist" href="#/artist/${album.artist.id}">${esc(album.artist.name)}</a>
+      <span class="record-facts"><span>${album.year}</span><span>${album.tracks.length} 首</span><span>${duration(album.seconds)}</span></span>
+    </div>
+    <p class="intro">${guideText(album)}</p>
+  </div>`;
+}
+
+function hero(album) {
   const index=picks.indexOf(album);
   return `<section class="hero" id="spotlight" aria-label="店主推荐" style="--accent:${album.accent}">
     <div class="hero-text">
-      <div class="eyeline">${icon('spark',18,true)} 店主推荐<span class="ink-line"></span>${album.year} · ${album.tracks.length} 首 · ${timeLabel(album.seconds)}</div>
-      <h1 class="hero-title ${album.name.length>13?'long':album.name.length>9?'mid':''}">${esc(album.name)}</h1>
-      <a class="hero-artist" href="#/artist/${album.artist.id}">${esc(album.artist.name)} ${icon('open',18)}</a>
-      <p class="intro">${esc(album.summary)}</p>
-      <div class="actions"><a class="btn main-btn" href="${pathOf(album)}">打开专辑 ${icon('right',20)}</a>${savedBtn(album)}${inStudio(album)?`<a class="underlink" href="./studio.html?album=${album.id}" data-studio>混音台 ${icon('wave',16)}</a>`:''}</div>
+      ${pickText(album)}
+      <div class="actions">
+        <a class="btn main-btn" href="${pathOf(album)}">${icon('disc',22)}打开专辑</a>
+        ${savedBtn(album)}
+        <a class="text-link mix-link" href="./studio.html?album=${album.id}" data-studio ${inStudio(album)?'':'hidden'}>${icon('wave',18)}混音台</a>
+      </div>
     </div>
-    <a class="showcase" href="${pathOf(album)}" aria-label="打开 ${esc(album.name)}">
-      ${recordArt(album)}
-      <svg class="glints" viewBox="0 0 80 90" aria-hidden="true" fill="currentColor"><path d="M27 0q1 34 27 35-26 1-27 35Q26 36 0 35 26 34 27 0Z"/><path d="M61 43q1 20 18 21-17 1-18 21-1-20-18-21 17-1 18-21Z"/></svg>
-      <svg class="squiggle" viewBox="0 0 100 55" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M3 14Q15 43 23 19T45 22T65 21T89 24"/></svg>
-    </a>
-    <div class="hero-controls">
-      ${iconBtn('pick','prev','上一张推荐','left','', 'round')}
-      <span class="slide-counter">${two(index+1)} / ${two(picks.length)}</span><div class="slide-dots">${picks.map((a,i)=>`<button aria-label="推荐 ${i+1}，${esc(a.name)}" data-action="pick" data-id="${i}" aria-pressed="${i===index}"><i></i></button>`).join('')}</div>
-      ${iconBtn('pick','next','下一张推荐','right','', 'round')}
-      ${shuffleButton()}
+    <a class="showcase" href="${pathOf(album)}" aria-label="打开 ${esc(album.name)}" draggable="false"
+      aria-describedby="turnHint" aria-keyshortcuts="ArrowLeft ArrowRight">${recordArt(album)}</a>
+    <span id="turnHint" class="sr-only">横向拖动或用左右方向键切换推荐</span>
+    <div class="hero-controls" role="group" aria-label="切换店主推荐">
+      ${iconBtn('pick','prev','上一张推荐','left','','round')}
+      <div class="pick-strip" role="group" aria-label="按专辑选推荐">
+        ${picks.map((a,i)=>`<button aria-label="推荐 ${i+1}，${esc(a.name)}" title="${esc(a.name+' / '+a.artist.name)}"
+          data-action="pick" data-id="${i}" aria-pressed="${i===index}" tabindex="${i===index?0:-1}">
+          <img alt="" src="${a.cover}" width="64" height="64" draggable="false">
+        </button>`).join('')}
+      </div>
+      ${iconBtn('pick','next','下一张推荐','right','','round')}
+      <span class="sr-only" role="status" aria-atomic="true" id="pickStatus">${esc(album.name)}，${index+1} / ${picks.length}</span>
     </div>
   </section>`;
 }
@@ -68,7 +82,9 @@ export function shelfStrip(mood) {
   return `<section class="block shelf-strip" id="moodShelf">
     <div class="rack-head">
       <h2>现在想听什么？</h2>${moodBar(mood)}
-      <a class="text-link" href="#/catalog${mood?'?mood='+mood:''}">全部唱片 ${icon('right',18)}</a>
+      <div class="rack-links">${shuffleButton()}
+        <a class="text-link" href="#/catalog${mood?'?mood='+mood:''}">全部唱片 ${icon('chevron',16)}</a>
+      </div>
     </div>
     ${albumGrid(selection,'six')}
   </section>`;
@@ -79,16 +95,15 @@ export function home({pick,mood}) {
   const featured=[...new Set([inProgress, routes[0],routes[1],routes[2]].filter(Boolean))].slice(0,3);
   return `${hero(pick)}
   ${shelfStrip(mood)}
-  <section class="block">
+  <section class="block listening-index">
     ${heading('跟一条线索听歌','#/routes','全部路线')}
     <div class="tickets">${featured.map(r=>routeCard(r,routes.indexOf(r))).join('')}</div>
     ${shortCut()}
   </section>
   <section class="block side-b">
     <div>
-      <div class="eyeline">${icon('wave')} Daniel Caesar</div>
       <h2>翻到唱片的 B 面</h2>
-      <p>沿时间轴读制作名单，查找采样线索，用合成声部试试混响和独奏。</p>
+      <p>走进 Daniel Caesar 混音台。沿时间轴读制作名单，查找采样线索，用合成声部试试混响和独奏。</p>
       <a class="btn" data-studio href="./studio.html">打开混音台 ${icon('right')}</a>
       <a class="text-link" href="#/vault">单曲与未收录 ${icon('chevron',15)}</a>
     </div>
@@ -108,7 +123,7 @@ export function catalog(params) {
   if (order==='quick') picks.sort((a,b)=>a.seconds-b.seconds);
   const active=artistById.get(artist);
   return `<section class="block first">
-    <div class="page-title"><div><h1>唱片库</h1><p>${artistList.length} 组音乐人 · ${albums.length} 张专辑与 EP · ${singleTracks.length} 首独立单曲 · ${songs.length} 条曲目</p></div>
+    <div class="page-title"><div><h1>唱片库</h1><p>${artistList.length} 组音乐人，${albums.length} 张专辑与 EP，${singleTracks.length} 首独立单曲，共 ${songs.length} 条曲目</p></div>
       <div class="actions">${shuffleButton()}<a class="btn outlined" href="#/vault">单曲与未收录 ${icon('right',17)}</a></div>
     </div>
     <div class="catalog-tools">
@@ -123,7 +138,7 @@ export function catalog(params) {
         </select>
       </div>
     </div>
-    <div class="filter-summary"><span>${picks.length} 张唱片</span>
+    <div class="filter-summary" ${!mood&&!artist&&order==='featured'?'hidden':''}><span>${picks.length} 张唱片</span>
       ${active?`<a class="text-link" href="#/artist/${active.id}">${esc(active.name)} 的专页 ${icon('right',15)}</a>`:''}
       ${(mood||artist||order!=='featured')?'<a class="underlink" href="#/catalog">重置筛选</a>':''}
     </div>
@@ -208,8 +223,8 @@ export function albumPage(id) {
       ${image(a,'album-main-art',false)}
       <div class="release-info">
         <h1>${esc(a.name)}</h1>
-        <div class="byline">${artistLink(a.artist)} <span>${a.year} · ${a.tracks.length} 首 · ${timeLabel(a.seconds)}</span></div>
-        <p class="intro">${esc(a.summary)}</p>
+        <div class="byline">${artistLink(a.artist)} <span class="record-facts"><span>${a.year}</span><span>${a.tracks.length} 首</span><span>${timeLabel(a.seconds)}</span></span></div>
+        <p class="intro">${guideText(a)}</p>
         ${itemActions(a)}
       </div>
     </section>
@@ -253,8 +268,8 @@ export function songPage(id) {
   if(t.single) return `${detailTop(t,back('#/vault','单曲与未收录'))}
     <section class="release-head" style="--accent:${a.accent}">
       ${image(a,'album-main-art',false)}
-      <div class="release-info"><span class="eyeline">${a.date} · 独立单曲 · ${duration(t.seconds)}</span>
-      <h1>${esc(t.name)}</h1>
+      <div class="release-info"><h1>${esc(t.name)}</h1>
+      <span class="record-facts"><span>${a.date}</span><span>独立单曲</span><span>${duration(t.seconds)}</span></span>
       <div class="byline">${artistLink(t.artist)}
         ${t.n>1?`<span>《${esc(a.name)}》第 ${t.n} 首</span>`:''}</div>
       <p class="intro">${esc(t.prompt)}</p>${itemActions(t)}</div>
@@ -268,8 +283,8 @@ export function songPage(id) {
     <section class="release-head" style="--accent:${a.accent}">
       <a href="${pathOf(a)}">${image(a,'album-main-art',false)}</a>
       <div class="release-info">
-        <a class="eyeline" href="${pathOf(a)}">${esc(a.name)} · 第 ${t.n} 首 · ${duration(t.seconds)}</a>
         <h1>${esc(t.name)}</h1>
+        <a class="record-facts" href="${pathOf(a)}"><span>${esc(a.name)}</span><span>第 ${t.n} 首</span><span>${duration(t.seconds)}</span></a>
         <div class="byline">${artistLink(t.artist)} ${guestLinks(t)}${t.bonus?'<span>加曲</span>':''}</div>
         <p class="intro">${esc(promptFor(t))}</p>
         ${itemActions(t)}
@@ -293,7 +308,7 @@ export function songPage(id) {
 
 export function routesPage() {
   return `<section class="block first">
-    <div class="page-title"><div><h1>导听路线</h1><p>一条线索，四五首歌。去音乐平台听，回来标记进度。</p></div>
+    <div class="page-title"><div><h1>导听路线</h1><p>每条路线四五首歌。听完一首，回来标记进度。</p></div>
       <div class="actions"><button class="text-link" data-action="luckyRoute">${icon('shuffle')} 随机出发</button>
         <a href="#/mixtape" class="btn">${icon('tape',18)}按时长选歌</a></div>
     </div>
@@ -314,10 +329,11 @@ export function routePage(id) {
   const {checked,count,next}=progress(route);
   return `${back('#/routes','导听路线')}
     <section class="trail-top" style="--ticket:${route.color}">
-      <div class="eyeline">${icon('tape',21)} Vol. ${two(routes.indexOf(route)+1)} · ${route.label} · ${timeLabel(route.seconds)}</div>
-      <h1>${route.title}</h1><p class="intro">${route.intro}</p>
+      <h1>${route.title}</h1>
+      <div class="record-facts"><span>Vol. ${two(routes.indexOf(route)+1)}</span><span>${route.label}</span><span>${duration(route.seconds)}</span></div>
+      <p class="intro">${route.intro}</p>
       <div class="actions">
-        ${next<0?'<span class="done">✓ 这条路线听完了</span>':`<button class="btn" data-action="jump" data-id="stop-${next}">${count?'继续':'开始'}听第 ${next+1} 首 ${icon('down',16)}</button>`}
+        ${next<0?'<span class="done">这条路线听完了</span>':`<button class="btn" data-action="jump" data-id="stop-${next}">${count?'继续':'开始'}听第 ${next+1} 首 ${icon('down',16)}</button>`}
         <button class="btn outlined" data-action="copyRoute" data-id="${route.id}">${icon('tape',18)}存为歌单</button>
         ${shareBtn('route/'+id,'导听路线')}
       </div>
@@ -378,7 +394,15 @@ export function collectionPage(tab='likes') {
     const tracks=asSongs(items);
     content=items.length?`${records.length?heading('唱片')+albumGrid(records,'',tab):''}
       ${tracks.length?`<div class="block">${heading('单曲')}<div class="song-list">${tracks.map(t=>songLine(t,{cover:true,controls:tab==='later'?logButton(t)+savedBtn(t,'later',true):''})).join('')}</div></div>`:''}`:
-      empty('还没有'+tabs[tab]+'的唱片',tab==='likes'?'看到喜欢的唱片或单曲，点一下爱心就能在这里找到。':'点「想听」留给以后。写下听记后，这条记录会从想听清单中移出。','<a href="#/catalog" class="btn">去逛唱片库</a>');
+      `<div class="starter">
+        <div><h2>还没有${tabs[tab]}的唱片</h2>
+          <p>${tab==='likes'?'点一下爱心，把唱片或单曲放进来。':'点「想听」留给以后。写下听记后，这条记录会从想听清单中移出。'}</p>
+          <a href="#/catalog" class="text-link">去逛唱片库 ${icon('chevron',16)}</a>
+        </div>
+        <div class="starter-picks" aria-label="店主推荐">
+          ${picks.slice(0,3).map(a=>albumCard(a,{button:tab})).join('')}
+        </div>
+      </div>`;
   }
   return `<section class="block first">${summary}<h2 class="sr-only">${tabs[tab]}记录</h2>${content}</section>`;
 }
@@ -392,8 +416,8 @@ export function tapePage(id,params) {
     <div class="tape-header">
       ${tapeArt(tape.songs)}
       <div>
-        <div class="eyeline">${personal?'我的歌单':'分享的歌单'} · ${tracks.length} 首 · ${timeLabel(tracks.reduce((n,t)=>n+t.seconds,0))}</div>
         <h1>${esc(tape.name)}</h1>
+        <div class="record-facts"><span>${personal?'我的歌单':'分享的歌单'}</span><span>${tracks.length} 首</span><span>${timeLabel(tracks.reduce((n,t)=>n+t.seconds,0))}</span></div>
         <div class="actions">
          ${personal?`<button class="btn" data-action="addToTape" data-id="${id}">${icon('plus',17)}添加歌曲</button>
            ${iconBtn('rename',id,'修改歌单名','edit')}${iconBtn('deleteTape',id,'删除歌单','trash')}`:`<button class="btn" data-action="copyTape">${icon('tape')}存入唱片柜</button>`}
